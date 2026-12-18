@@ -1,9 +1,17 @@
-<h1>Welcome to SvelteKit</h1>
+<h1>X-Poll</h1>
+<div class="tempBox">
+	<p>
+		Wenn der User eingeloggt ist, gibt es einen
+		<a href="/dashboard">Button, der zum Dashboard führt</a>
+	</p>
+	<p>
+		Wenn der User nicht eingeloggt ist, gibt es einen
+		<a href="/login">Login-Button</a>.
+	</p>
+</div>
+
 <p>
-	Visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to read the documentation.
-</p>
-<p>
-	Also check out <a href="/db-example">the database example</a>.
+	Check out <a href="/db-example">the database example</a>.
 </p>
 <p>
 	Also check out <a href="/oidc-example">the OIDC example</a>.
@@ -12,3 +20,12 @@
 <p>
 	Give our <a href="/poll">SSE live poll prototype</a> a try.
 </p>
+
+<style>
+	:global(body) {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		align-items: center;
+	}
+</style>
