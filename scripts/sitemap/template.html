@@ -1,0 +1,1119 @@
+<!doctype html>
+<!--
+	Template for the page-link graph. Do not open this file directly:
+	run `npm run sitemap`, which injects the scanned data and writes sitemap.html.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="color-scheme" content="light dark" />
+		<title>X-poll · page links</title>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#f5f5f7, #141518);
+				--panel: light-dark(#ffffff, #1c1d21);
+				--fg: light-dark(#1b1c20, #e6e6ea);
+				--muted: light-dark(#62656e, #9b9ea8);
+				--border: light-dark(#d8d9df, #33353c);
+				--node: light-dark(#ffffff, #23252a);
+				--node-endpoint: light-dark(#eef3f1, #1f2a27);
+				--node-missing: light-dark(#fdeeee, #2e1d1f);
+				--missing: light-dark(#c62828, #ff7b7b);
+				--focus: light-dark(#1d4ed8, #8fb4ff);
+
+				--t-a: light-dark(#2563eb, #6ea0ff);
+				--t-form: light-dark(#9333ea, #c79bff);
+				--t-goto: light-dark(#0f8a7e, #3fd3c1);
+				--t-redirect: light-dark(#c2410c, #ffa15c);
+				--t-fetch: light-dark(#be185d, #ff86bd);
+
+				accent-color: var(--focus);
+				font: 14px/1.45 system-ui, sans-serif;
+			}
+
+			* {
+				box-sizing: border-box;
+			}
+
+			body {
+				margin: 0;
+				height: 100dvh;
+				display: grid;
+				grid-template-columns: 300px 1fr;
+				background: var(--bg);
+				color: var(--fg);
+			}
+
+			aside {
+				overflow: auto;
+				padding: 16px;
+				background: var(--panel);
+				border-right: 1px solid var(--border);
+				display: flex;
+				flex-direction: column;
+				gap: 14px;
+			}
+
+			h1 {
+				font-size: 16px;
+				margin: 0;
+			}
+
+			.stats {
+				color: var(--muted);
+				margin: 2px 0 0;
+			}
+
+			fieldset {
+				border: 1px solid var(--border);
+				border-radius: 8px;
+				margin: 0;
+				padding: 8px 10px 10px;
+				display: flex;
+				flex-direction: column;
+				gap: 4px;
+			}
+
+			legend {
+				font-weight: 600;
+				padding: 0 4px;
+			}
+
+			.check {
+				display: grid;
+				grid-template-columns: auto auto 1fr auto;
+				align-items: center;
+				gap: 6px;
+				cursor: pointer;
+			}
+
+			.check:not(:has(.swatch)) {
+				grid-template-columns: auto 1fr auto;
+			}
+
+			.check .count {
+				color: var(--muted);
+				font-variant-numeric: tabular-nums;
+			}
+
+			.check code,
+			.hint code {
+				font-size: 12px;
+			}
+
+			.hint {
+				color: var(--muted);
+				font-size: 12px;
+				margin: 2px 0 0 22px;
+			}
+
+			.buttons {
+				display: flex;
+				gap: 8px;
+			}
+
+			button {
+				font: inherit;
+				padding: 4px 10px;
+				border-radius: 6px;
+				border: 1px solid var(--border);
+				background: var(--node);
+				color: inherit;
+				cursor: pointer;
+			}
+
+			button:hover {
+				border-color: var(--muted);
+			}
+
+			footer {
+				margin-top: auto;
+				color: var(--muted);
+				font-size: 12px;
+			}
+
+			main {
+				position: relative;
+				overflow: hidden;
+			}
+
+			#graph {
+				display: block;
+				width: 100%;
+				height: 100%;
+				cursor: grab;
+				touch-action: none;
+				user-select: none;
+			}
+
+			#graph.panning {
+				cursor: grabbing;
+			}
+
+			/* ---------- nodes */
+
+			.node {
+				cursor: move;
+				transition: opacity 0.15s;
+			}
+
+			.node rect {
+				fill: var(--node);
+				stroke: var(--border);
+				stroke-width: 1.2;
+			}
+
+			.node .label {
+				fill: var(--fg);
+				font-weight: 600;
+				text-anchor: middle;
+				dominant-baseline: central;
+			}
+
+			.node .sub {
+				fill: var(--muted);
+				font-size: 11px;
+				text-anchor: middle;
+				dominant-baseline: central;
+			}
+
+			.node.kind-endpoint rect {
+				fill: var(--node-endpoint);
+				stroke-dasharray: 5 3;
+			}
+
+			.node.kind-missing rect,
+			.node.kind-dynamic rect {
+				fill: var(--node-missing);
+				stroke: var(--missing);
+				stroke-dasharray: 4 3;
+			}
+
+			.node.pinned rect,
+			.node:focus-visible rect {
+				stroke: var(--focus);
+				stroke-width: 2.5;
+			}
+
+			.node:focus {
+				outline: none;
+			}
+
+			/* ---------- edges */
+
+			.edge {
+				cursor: pointer;
+				transition: opacity 0.15s;
+			}
+
+			.edge:focus {
+				outline: none;
+			}
+
+			.edge .hit {
+				fill: none;
+				stroke: transparent;
+				stroke-width: 14;
+				pointer-events: stroke;
+			}
+
+			.line {
+				fill: none;
+				stroke: var(--c);
+				stroke-width: 1.6;
+				stroke-linecap: round;
+			}
+
+			.edge.inherited .line {
+				stroke-width: 1.1;
+				opacity: 0.55;
+			}
+
+			.edge:is(:hover, :focus-visible, .pinned, .hl) .line {
+				stroke-width: 3;
+				opacity: 1;
+			}
+
+			.t-a {
+				--c: var(--t-a);
+			}
+			.t-form {
+				--c: var(--t-form);
+			}
+			.t-goto {
+				--c: var(--t-goto);
+			}
+			.t-redirect {
+				--c: var(--t-redirect);
+			}
+			.t-fetch {
+				--c: var(--t-fetch);
+			}
+
+			.t-form .line {
+				stroke-dasharray: 7 3 1.5 3;
+			}
+			.t-goto .line {
+				stroke-dasharray: 9 4;
+			}
+			.t-redirect .line {
+				stroke-dasharray: 14 4 3 4;
+			}
+			.t-fetch .line {
+				stroke-dasharray: 2 4;
+			}
+
+			marker path {
+				fill: var(--c);
+			}
+
+			#graph.dim .edge:not(.hl, .pinned) {
+				opacity: 0.1;
+			}
+
+			#graph.dim .node:not(.hl, .pinned) {
+				opacity: 0.35;
+			}
+
+			.swatch {
+				width: 34px;
+				height: 10px;
+				overflow: visible;
+			}
+
+			/* ---------- details card */
+
+			#details {
+				position: absolute;
+				right: 12px;
+				bottom: 12px;
+				width: min(440px, calc(100% - 24px));
+				max-height: 60%;
+				overflow: auto;
+				padding: 12px 14px;
+				background: var(--panel);
+				border: 1px solid var(--border);
+				border-radius: 10px;
+				box-shadow: 0 6px 24px light-dark(#0002, #0008);
+			}
+
+			#details:empty {
+				display: none;
+			}
+
+			#details h2 {
+				font-size: 14px;
+				margin: 0 0 8px;
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				gap: 6px;
+			}
+
+			#details dl {
+				display: grid;
+				grid-template-columns: auto 1fr;
+				gap: 4px 12px;
+				margin: 0;
+			}
+
+			#details dt {
+				color: var(--muted);
+			}
+
+			#details dd {
+				margin: 0;
+				min-width: 0;
+				overflow-wrap: anywhere;
+			}
+
+			#details pre {
+				margin: 2px 0 0;
+				padding: 6px 8px;
+				background: var(--bg);
+				border-radius: 6px;
+				font-size: 12px;
+				white-space: pre-wrap;
+				overflow-wrap: anywhere;
+			}
+
+			#details ul {
+				margin: 0;
+				padding-left: 18px;
+			}
+
+			.badge {
+				font-size: 11px;
+				font-weight: 600;
+				padding: 1px 7px;
+				border-radius: 99px;
+				color: var(--panel);
+				background: var(--c, var(--muted));
+			}
+
+			a {
+				color: var(--focus);
+			}
+
+			.empty {
+				grid-column: 1 / -1;
+				place-self: center;
+				max-width: 420px;
+				text-align: center;
+			}
+		</style>
+	</head>
+	<body>
+		<aside>
+			<div>
+				<h1>X-poll · page links</h1>
+				<p class="stats" id="stats"></p>
+			</div>
+
+			<fieldset id="types">
+				<legend>Link types</legend>
+			</fieldset>
+
+			<fieldset id="layouts">
+				<legend>Layout links</legend>
+				<p class="hint" style="margin-left: 0">
+					Links written in a <code>+layout</code> file appear on every page it wraps.
+				</p>
+			</fieldset>
+
+			<fieldset id="show">
+				<legend>Show</legend>
+			</fieldset>
+
+			<fieldset id="interaction">
+				<legend>Interaction</legend>
+			</fieldset>
+
+			<div class="buttons">
+				<button type="button" id="fit">Fit to view</button>
+				<button type="button" id="relayout">Re-arrange</button>
+			</div>
+
+			<footer id="footer"></footer>
+		</aside>
+
+		<main>
+			<svg id="graph" preserveAspectRatio="none" role="group" aria-label="Graph of links between pages">
+				<defs id="defs"></defs>
+				<g id="edges"></g>
+				<g id="nodes"></g>
+			</svg>
+			<section id="details" aria-live="polite"></section>
+		</main>
+
+		<script id="sitemap-data" type="application/json">/*__SITEMAP_DATA__*/null</script>
+		<script>
+			(() => {
+				const NS = 'http://www.w3.org/2000/svg';
+
+				let DATA = null;
+				try {
+					DATA = JSON.parse(document.getElementById('sitemap-data').textContent);
+				} catch {}
+				if (!DATA) {
+					document.body.innerHTML =
+						'<p class="empty">No data yet. Run <code>npm run sitemap</code> and open the generated <code>scripts/sitemap/sitemap.html</code>.</p>';
+					return;
+				}
+
+				const TYPES = [
+					{ id: 'a', label: '<a href>' },
+					{ id: 'form', label: '<form action>' },
+					{ id: 'goto', label: 'goto()' },
+					{ id: 'redirect', label: 'redirect()' },
+					{ id: 'fetch', label: 'fetch() / EventSource' }
+				];
+				const TYPE_INDEX = Object.fromEntries(TYPES.map((t, i) => [t.id, i]));
+				const SHOW = [
+					{ id: 'self', label: 'Links to the same page (loops)', default: true },
+					{ id: 'endpoints', label: 'API endpoints (+server)', default: true },
+					{ id: 'unresolved', label: 'Unresolved targets (404 / computed URL)', default: true },
+					{ id: 'isolated', label: 'Nodes without visible links', default: true }
+				];
+
+				// ------------------------------------------------------------ helpers
+
+				function svgEl(tag, attrs = {}, parent) {
+					const el = document.createElementNS(NS, tag);
+					for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+					parent?.append(el);
+					return el;
+				}
+
+				function h(tag, props = {}, ...children) {
+					const el = document.createElement(tag);
+					Object.assign(el, props);
+					el.append(...children.flat().filter((c) => c != null && c !== false));
+					return el;
+				}
+
+				const round = (v) => Math.round(v * 10) / 10;
+
+				function vscodeUrl(file, line = 1, col = 1) {
+					return `vscode://file/${encodeURI(`${DATA.root}/${file}`)}:${line}:${col}`;
+				}
+
+				function fileLink(file, line, col) {
+					return h('a', { href: vscodeUrl(file, line, col), textContent: line ? `${file}:${line}` : file });
+				}
+
+				// ------------------------------------------------------------ state
+
+				const KEY = `sitemap:${DATA.root}`;
+				const load = (k, fallback) => {
+					try {
+						return JSON.parse(localStorage.getItem(`${KEY}:${k}`)) ?? fallback;
+					} catch {
+						return fallback;
+					}
+				};
+				const store = (k, v) => localStorage.setItem(`${KEY}:${k}`, JSON.stringify(v));
+
+				const settings = load('settings', {});
+				settings.types ??= {};
+				settings.layouts ??= {};
+				settings.show ??= {};
+				settings.vscode ??= true;
+				for (const t of TYPES) settings.types[t.id] ??= true;
+				for (const l of DATA.layouts) settings.layouts[l.file] ??= true;
+				for (const s of SHOW) settings.show[s.id] ??= s.default;
+
+				const nodes = DATA.nodes;
+				const edges = DATA.edges;
+				const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+				let visibleEdges = [];
+				let pinned = null; // { kind: 'node' | 'edge', item }
+
+				const svg = document.getElementById('graph');
+				const edgeLayer = document.getElementById('edges');
+				const nodeLayer = document.getElementById('nodes');
+				const details = document.getElementById('details');
+
+				// ------------------------------------------------------------ sidebar
+
+				function checkbox(label, checked, onChange, { swatch, count, hint } = {}) {
+					const input = h('input', { type: 'checkbox', checked });
+					input.addEventListener('change', () => {
+						onChange(input.checked);
+						store('settings', settings);
+						render();
+					});
+					const row = h(
+						'label',
+						{ className: 'check' },
+						input,
+						swatch,
+						h('span', {}, label),
+						count != null && h('span', { className: 'count', textContent: count })
+					);
+					return hint ? [row, h('p', { className: 'hint' }, hint)] : [row];
+				}
+
+				function swatchFor(type) {
+					const s = svgEl('svg', { class: `swatch t-${type}`, viewBox: '0 0 34 10', 'aria-hidden': 'true' });
+					svgEl('path', { class: 'line', d: 'M1,5 H33' }, s);
+					return s;
+				}
+
+				const countBy = (pred) => edges.filter(pred).length;
+
+				for (const t of TYPES) {
+					document.getElementById('types').append(
+						...checkbox(h('code', { textContent: t.label }), settings.types[t.id], (v) => (settings.types[t.id] = v), {
+							swatch: swatchFor(t.id),
+							count: countBy((e) => e.type === t.id)
+						})
+					);
+				}
+
+				if (!DATA.layouts.length) document.getElementById('layouts').hidden = true;
+				for (const l of DATA.layouts) {
+					const name = l.file.replace(/^src\/routes\//, '');
+					document.getElementById('layouts').append(
+						...checkbox(h('code', { textContent: name }), settings.layouts[l.file], (v) => (settings.layouts[l.file] = v), {
+							count: countBy((e) => e.layout === l.file)
+						})
+					);
+				}
+
+				for (const s of SHOW) {
+					document.getElementById('show').append(...checkbox(s.label, settings.show[s.id], (v) => (settings.show[s.id] = v)));
+				}
+
+				document.getElementById('interaction').append(
+					...checkbox(
+						'Click a link to open its line in VS Code',
+						settings.vscode,
+						(v) => {
+							settings.vscode = v;
+							updateHrefs();
+						},
+						{
+							hint: 'Otherwise clicking pins its details. Double-click a page to open its file. The browser may ask once before opening VS Code.'
+						}
+					)
+				);
+
+				document.getElementById('footer').append(
+					h('div', {}, 'Generated ', new Date(DATA.generatedAt).toLocaleString()),
+					DATA.live
+						? h('div', {}, 'Served by the dev server: reload to rescan.')
+						: h('div', {}, 'Update with ', h('code', { textContent: 'npm run sitemap' }), ', then reload.')
+				);
+
+				// ------------------------------------------------------------ svg elements
+
+				const defs = document.getElementById('defs');
+				for (const t of TYPES) {
+					const m = svgEl(
+						'marker',
+						{
+							id: `arrow-${t.id}`,
+							class: `t-${t.id}`,
+							viewBox: '0 0 10 10',
+							refX: 9,
+							refY: 5,
+							markerWidth: 6,
+							markerHeight: 6,
+							orient: 'auto'
+						},
+						defs
+					);
+					svgEl('path', { d: 'M0,0 L10,5 L0,10 z' }, m);
+				}
+
+				for (const n of nodes) {
+					const sub =
+						n.kind === 'endpoint'
+							? '+server'
+							: n.kind === 'missing'
+								? 'no matching route'
+								: n.kind === 'dynamic'
+									? 'URL computed at runtime'
+									: n.groups.join(' ');
+					n.el = svgEl('g', {
+						class: `node kind-${n.kind}`,
+						tabindex: 0,
+						role: 'button',
+						'aria-label': `${n.url}${sub ? ` (${sub})` : ''}`,
+						'data-id': n.id
+					});
+					n.rect = svgEl('rect', { rx: 8 }, n.el);
+					const label = svgEl('text', { class: 'label' }, n.el);
+					label.textContent = n.url;
+					let subEl = null;
+					if (sub) {
+						subEl = svgEl('text', { class: 'sub' }, n.el);
+						subEl.textContent = sub;
+					}
+					nodeLayer.append(n.el);
+					const textW = Math.max(label.getComputedTextLength(), subEl?.getComputedTextLength() ?? 0);
+					n.w = Math.max(80, textW + 28);
+					n.h = sub ? 46 : 32;
+					n.rect.setAttribute('x', -n.w / 2);
+					n.rect.setAttribute('y', -n.h / 2);
+					n.rect.setAttribute('width', n.w);
+					n.rect.setAttribute('height', n.h);
+					label.setAttribute('y', sub ? -8 : 0);
+					subEl?.setAttribute('y', 11);
+
+					n.el.addEventListener('pointerenter', () => !drag && preview({ kind: 'node', item: n }));
+					n.el.addEventListener('pointerleave', () => !drag && preview(null));
+					n.el.addEventListener('focus', () => preview({ kind: 'node', item: n }));
+					n.el.addEventListener('blur', () => preview(null));
+					n.el.addEventListener('keydown', (ev) => {
+						if (ev.key === 'Enter' || ev.key === ' ') {
+							ev.preventDefault();
+							pin({ kind: 'node', item: n });
+						}
+					});
+					n.el.addEventListener('dblclick', () => {
+						if (settings.vscode && n.files.length) location.href = vscodeUrl(n.files[0]);
+					});
+				}
+
+				for (const e of edges) {
+					const from = byId[e.from];
+					const to = byId[e.to];
+					e.el = svgEl('a', {
+						class: `edge t-${e.type}${e.layout ? ' inherited' : ''}`,
+						'aria-label': `${e.type} link from ${from.url} to ${to.url}, ${e.file} line ${e.line}`
+					});
+					svgEl('title', {}, e.el).textContent = `${e.type}: ${from.url} → ${to.url}\n${e.file}:${e.line}`;
+					e.hit = svgEl('path', { class: 'hit' }, e.el);
+					e.path = svgEl('path', { class: 'line', 'marker-end': `url(#arrow-${e.type})` }, e.el);
+					edgeLayer.append(e.el);
+
+					e.el.addEventListener('pointerenter', () => !drag && preview({ kind: 'edge', item: e }));
+					e.el.addEventListener('pointerleave', () => !drag && preview(null));
+					e.el.addEventListener('focus', () => preview({ kind: 'edge', item: e }));
+					e.el.addEventListener('blur', () => preview(null));
+					e.el.addEventListener('click', (ev) => {
+						pin({ kind: 'edge', item: e });
+						if (!settings.vscode) ev.preventDefault();
+					});
+				}
+
+				function updateHrefs() {
+					for (const e of edges) {
+						e.el.setAttribute('href', settings.vscode ? vscodeUrl(e.file, e.line, e.col) : `#${e.id}`);
+					}
+				}
+
+				// ------------------------------------------------------------ automatic layout
+
+				/** Force-directed layout, seeded by URL depth. Nodes in `fixed` keep their position. */
+				function autoLayout(fixed = new Set()) {
+					const free = nodes.filter((n) => !fixed.has(n.id));
+					const depth = (n) => (n.url.startsWith('/') ? n.url.split('/').filter(Boolean).length : 1);
+					[...free]
+						.sort((a, b) => a.url.localeCompare(b.url))
+						.forEach((n, i) => {
+							n.x = depth(n) * 260 + (i % 2) * 40;
+							n.y = i * 80;
+						});
+
+					// Springs: real links (not layout ones, they would pull everything to one page) + URL hierarchy.
+					const springs = new Map();
+					for (const e of edges) {
+						if (e.layout || e.from === e.to) continue;
+						const key = [e.from, e.to].sort().join('|');
+						springs.set(key, { a: byId[e.from], b: byId[e.to], w: 1 });
+					}
+					for (const n of nodes) {
+						if (!n.url.startsWith('/') || n.url === '/') continue;
+						let parentUrl = n.url.slice(0, n.url.lastIndexOf('/')) || '/';
+						let parent;
+						while (!(parent = nodes.find((p) => p.kind === 'page' && p.url === parentUrl)) && parentUrl !== '/') {
+							parentUrl = parentUrl.slice(0, parentUrl.lastIndexOf('/')) || '/';
+						}
+						if (parent && parent !== n) {
+							const key = [parent.id, n.id].sort().join('|');
+							if (!springs.has(key)) springs.set(key, { a: parent, b: n, w: 0.5 });
+						}
+					}
+
+					const K = 150;
+					const ITER = 600;
+					for (let it = 0; it < ITER; it++) {
+						const temp = 30 * (1 - it / ITER) + 0.5;
+						for (const n of nodes) n.dx = n.dy = 0;
+						for (let i = 0; i < nodes.length; i++) {
+							for (let j = i + 1; j < nodes.length; j++) {
+								const a = nodes[i];
+								const b = nodes[j];
+								let dx = a.x - b.x;
+								let dy = a.y - b.y;
+								if (dx === 0 && dy === 0) dx = (i - j) * 0.1 || 0.1;
+								const d = Math.hypot(dx, dy);
+								const f = (K * K) / d / d;
+								a.dx += dx * f;
+								a.dy += dy * f;
+								b.dx -= dx * f;
+								b.dy -= dy * f;
+							}
+						}
+						// Attraction d²/K along each spring (Fruchterman–Reingold); repulsion above is K²/d.
+						for (const { a, b, w } of springs.values()) {
+							const dx = a.x - b.x;
+							const dy = a.y - b.y;
+							const f = (Math.hypot(dx, dy) / K) * w;
+							a.dx -= dx * f;
+							a.dy -= dy * f;
+							b.dx += dx * f;
+							b.dy += dy * f;
+						}
+						// Gravity keeps unconnected nodes (e.g. /health) from drifting away.
+						for (const n of free) {
+							n.dx -= n.x * 0.3;
+							n.dy -= n.y * 0.3;
+							const len = Math.hypot(n.dx, n.dy) || 1;
+							const step = Math.min(len, temp);
+							n.x += (n.dx / len) * step;
+							n.y += (n.dy / len) * step;
+						}
+					}
+					resolveOverlaps(fixed);
+				}
+
+				/** Pushes overlapping boxes apart (with room for loops above nodes). */
+				function resolveOverlaps(fixed = new Set()) {
+					const MX = 40;
+					const MY = 56;
+					for (let pass = 0; pass < 200; pass++) {
+						let moved = false;
+						for (let i = 0; i < nodes.length; i++) {
+							for (let j = i + 1; j < nodes.length; j++) {
+								const a = nodes[i];
+								const b = nodes[j];
+								const ox = (a.w + b.w) / 2 + MX - Math.abs(a.x - b.x);
+								const oy = (a.h + b.h) / 2 + MY - Math.abs(a.y - b.y);
+								if (ox <= 0 || oy <= 0) continue;
+								const aFixed = fixed.has(a.id);
+								const bFixed = fixed.has(b.id);
+								if (aFixed && bFixed) continue;
+								moved = true;
+								// Share of the overlap each box moves: fixed boxes don't move at all.
+								const fa = aFixed ? 0 : bFixed ? 1 : 0.5;
+								const fb = bFixed ? 0 : aFixed ? 1 : 0.5;
+								if (ox < oy) {
+									const s = Math.sign(a.x - b.x) || 1;
+									a.x += s * ox * fa;
+									b.x -= s * ox * fb;
+								} else {
+									const s = Math.sign(a.y - b.y) || 1;
+									a.y += s * oy * fa;
+									b.y -= s * oy * fb;
+								}
+							}
+						}
+						if (!moved) break;
+					}
+				}
+
+				function savePositions() {
+					store('positions', Object.fromEntries(nodes.map((n) => [n.id, [round(n.x), round(n.y)]])));
+				}
+
+				const saved = load('positions', {});
+				const fixed = new Set();
+				for (const n of nodes) {
+					if (saved[n.id]) {
+						[n.x, n.y] = saved[n.id];
+						fixed.add(n.id);
+					}
+				}
+				if (fixed.size < nodes.length) autoLayout(fixed);
+
+				// ------------------------------------------------------------ edge geometry
+
+				const GAP = 26; // distance between parallel / opposite links of one page pair
+
+				const inside = (p, n, pad) => Math.abs(p.x - n.x) <= n.w / 2 + pad && Math.abs(p.y - n.y) <= n.h / 2 + pad;
+
+				/**
+				 * Quadratic curve from `from` to `to`, bent sideways by `offset`. The bend direction is measured
+				 * against the fixed pair direction A→B, so A→B and B→A links with different offsets never overlap.
+				 */
+				function curvePath(from, to, A, B, offset) {
+					const len = Math.hypot(B.x - A.x, B.y - A.y) || 1;
+					const nx = -(B.y - A.y) / len;
+					const ny = (B.x - A.x) / len;
+					const p0 = from;
+					const p2 = to;
+					const c = { x: (p0.x + p2.x) / 2 + nx * offset * 2, y: (p0.y + p2.y) / 2 + ny * offset * 2 };
+					const at = (t) => ({
+						x: (1 - t) ** 2 * p0.x + 2 * (1 - t) * t * c.x + t * t * p2.x,
+						y: (1 - t) ** 2 * p0.y + 2 * (1 - t) * t * c.y + t * t * p2.y
+					});
+					// Find where the curve leaves the source box and enters the target box.
+					let lo = 0;
+					let hi = 1;
+					for (let i = 0; i < 24; i++) {
+						const m = (lo + hi) / 2;
+						if (inside(at(m), from, 2)) lo = m;
+						else hi = m;
+					}
+					let t0 = hi;
+					lo = 0;
+					hi = 1;
+					for (let i = 0; i < 24; i++) {
+						const m = (lo + hi) / 2;
+						if (inside(at(m), to, 3)) hi = m;
+						else lo = m;
+					}
+					let t1 = lo;
+					if (t1 <= t0) [t0, t1] = [0, 1];
+					// The piece of a quadratic between t0 and t1 is again a quadratic.
+					const s = at(t0);
+					const e = at(t1);
+					const dx = 2 * ((1 - t0) * (c.x - p0.x) + t0 * (p2.x - c.x));
+					const dy = 2 * ((1 - t0) * (c.y - p0.y) + t0 * (p2.y - c.y));
+					const q = { x: s.x + (dx * (t1 - t0)) / 2, y: s.y + (dy * (t1 - t0)) / 2 };
+					return `M${round(s.x)},${round(s.y)} Q${round(q.x)},${round(q.y)} ${round(e.x)},${round(e.y)}`;
+				}
+
+				/** The i-th loop on top of a node: each further loop is larger, so they nest instead of overlapping. */
+				function loopPath(n, i) {
+					const top = n.y - n.h / 2;
+					const spread = 10 + i * 6;
+					const height = 26 + i * 15;
+					const x0 = n.x - spread;
+					const x1 = n.x + spread;
+					const cy = top - height * 1.35;
+					return `M${round(x0)},${top} C${round(x0 - height * 0.7)},${round(cy)} ${round(x1 + height * 0.7)},${round(cy)} ${round(x1)},${round(top - 2)}`;
+				}
+
+				function routeEdges() {
+					const groups = new Map();
+					for (const e of visibleEdges) {
+						const key = e.from === e.to ? `${e.from}\u0001` : [e.from, e.to].sort().join('\u0001');
+						if (!groups.has(key)) groups.set(key, []);
+						groups.get(key).push(e);
+					}
+					for (const [key, list] of groups) {
+						const [aId, bId] = key.split('\u0001');
+						list.sort(
+							(x, y) =>
+								(x.from === aId ? 0 : 1) - (y.from === aId ? 0 : 1) ||
+								TYPE_INDEX[x.type] - TYPE_INDEX[y.type] ||
+								(x.layout ? 1 : 0) - (y.layout ? 1 : 0) ||
+								x.file.localeCompare(y.file) ||
+								x.line - y.line
+						);
+						list.forEach((e, i) => {
+							const d = bId
+								? curvePath(byId[e.from], byId[e.to], byId[aId], byId[bId], (i - (list.length - 1) / 2) * GAP)
+								: loopPath(byId[e.from], i);
+							e.path.setAttribute('d', d);
+							e.hit.setAttribute('d', d);
+						});
+					}
+				}
+
+				function positionNodes() {
+					for (const n of nodes) n.el.setAttribute('transform', `translate(${round(n.x)},${round(n.y)})`);
+				}
+
+				// ------------------------------------------------------------ render
+
+				function render() {
+					const kindOn = (n) =>
+						n.kind === 'page' ||
+						(n.kind === 'endpoint' && settings.show.endpoints) ||
+						((n.kind === 'missing' || n.kind === 'dynamic') && settings.show.unresolved);
+
+					visibleEdges = edges.filter(
+						(e) =>
+							settings.types[e.type] &&
+							(!e.layout || settings.layouts[e.layout]) &&
+							(e.from !== e.to || settings.show.self) &&
+							kindOn(byId[e.from]) &&
+							kindOn(byId[e.to])
+					);
+					const shown = new Set(visibleEdges);
+					const connected = new Set(visibleEdges.flatMap((e) => [e.from, e.to]));
+
+					for (const n of nodes) {
+						n.visible = kindOn(n) && (settings.show.isolated || connected.has(n.id));
+						n.el.style.display = n.visible ? '' : 'none';
+					}
+					for (const e of edges) e.el.style.display = shown.has(e) ? '' : 'none';
+
+					if (pinned && !(pinned.kind === 'edge' ? shown.has(pinned.item) : pinned.item.visible)) pin(null);
+
+					positionNodes();
+					routeEdges();
+					const pageCount = nodes.filter((n) => n.visible).length;
+					document.getElementById('stats').textContent =
+						`${pageCount} nodes · ${visibleEdges.length} of ${edges.length} links shown`;
+				}
+
+				// ------------------------------------------------------------ highlight + details
+
+				function highlight(target) {
+					for (const el of svg.querySelectorAll('.hl')) el.classList.remove('hl');
+					svg.classList.toggle('dim', !!target);
+					if (!target) return;
+					if (target.kind === 'node') {
+						const n = target.item;
+						n.el.classList.add('hl');
+						for (const e of visibleEdges) {
+							if (e.from !== n.id && e.to !== n.id) continue;
+							e.el.classList.add('hl');
+							byId[e.from].el.classList.add('hl');
+							byId[e.to].el.classList.add('hl');
+						}
+					} else {
+						const e = target.item;
+						e.el.classList.add('hl');
+						byId[e.from].el.classList.add('hl');
+						byId[e.to].el.classList.add('hl');
+					}
+				}
+
+				function typeBadge(type) {
+					return h('span', { className: `badge t-${type}`, textContent: TYPES[TYPE_INDEX[type]].label });
+				}
+
+				function edgeDetails(e) {
+					const from = byId[e.from];
+					const to = byId[e.to];
+					const rows = [
+						['Written as', h('code', { textContent: e.raw })],
+						['Source', [fileLink(e.file, e.line, e.col), h('pre', { textContent: e.snippet })]]
+					];
+					if (e.layout) rows.push(['Inherited', 'from the layout, shown here on ' + from.url]);
+					if (e.via) {
+						rows.push(['Via helper', [fileLink(e.via.file, e.via.line, e.via.col), h('pre', { textContent: e.via.snippet })]]);
+					}
+					return [
+						h('h2', {}, typeBadge(e.type), h('span', { textContent: `${from.url} → ${to.url}` })),
+						h('dl', {}, rows.flatMap(([k, v]) => [h('dt', { textContent: k }), h('dd', {}, v)]))
+					];
+				}
+
+				function nodeDetails(n) {
+					const out = visibleEdges.filter((e) => e.from === n.id && e.to !== n.id);
+					const inc = visibleEdges.filter((e) => e.to === n.id && e.from !== n.id);
+					const self = visibleEdges.filter((e) => e.from === n.id && e.to === n.id);
+					const list = (items, other) =>
+						items.length
+							? h(
+									'ul',
+									{},
+									items.map((e) =>
+										h('li', {}, typeBadge(e.type), ' ', byId[e[other]].url, ' · ', fileLink(e.file, e.line, e.col))
+									)
+								)
+							: h('span', { textContent: '–' });
+					const rows = [];
+					if (n.routeId) rows.push(['Route', h('code', { textContent: n.routeId })]);
+					if (n.files.length) rows.push(['Files', n.files.map((f) => h('div', {}, fileLink(f)))]);
+					rows.push(['Links to', list(out, 'to')], ['Linked from', list(inc, 'from')]);
+					if (self.length) rows.push(['To itself', list(self, 'to')]);
+					return [
+						h('h2', {}, h('span', { textContent: n.url })),
+						h('dl', {}, rows.flatMap(([k, v]) => [h('dt', { textContent: k }), h('dd', {}, v)]))
+					];
+				}
+
+				function showDetails(target) {
+					details.replaceChildren(
+						...(target ? (target.kind === 'edge' ? edgeDetails(target.item) : nodeDetails(target.item)) : [])
+					);
+				}
+
+				function preview(target) {
+					const t = target ?? pinned;
+					highlight(t);
+					showDetails(t);
+				}
+
+				function pin(target) {
+					pinned?.item.el.classList.remove('pinned');
+					pinned = target;
+					pinned?.item.el.classList.add('pinned');
+					preview(null);
+				}
+
+				// ------------------------------------------------------------ pan, zoom, drag
+
+				let vb = { x: 0, y: 0, w: 1000, h: 800 };
+				const applyViewBox = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+
+				function toSvg(ev) {
+					const r = svg.getBoundingClientRect();
+					return { x: vb.x + ((ev.clientX - r.left) / r.width) * vb.w, y: vb.y + ((ev.clientY - r.top) / r.height) * vb.h };
+				}
+
+				function fit() {
+					const vis = nodes.filter((n) => n.visible);
+					if (!vis.length) return;
+					const minX = Math.min(...vis.map((n) => n.x - n.w / 2)) - 60;
+					const maxX = Math.max(...vis.map((n) => n.x + n.w / 2)) + 60;
+					const minY = Math.min(...vis.map((n) => n.y - n.h / 2)) - 110; // room for loops
+					const maxY = Math.max(...vis.map((n) => n.y + n.h / 2)) + 60;
+					const r = svg.getBoundingClientRect();
+					const aspect = r.height / r.width || 1;
+					let w = maxX - minX;
+					let hgt = maxY - minY;
+					if (hgt / w > aspect) w = hgt / aspect;
+					else hgt = w * aspect;
+					vb = { x: (minX + maxX) / 2 - w / 2, y: (minY + maxY) / 2 - hgt / 2, w, h: hgt };
+					applyViewBox();
+				}
+
+				svg.addEventListener(
+					'wheel',
+					(ev) => {
+						ev.preventDefault();
+						const p = toSvg(ev);
+						const k = Math.min(4, Math.max(0.25, Math.exp(ev.deltaY * 0.0015)));
+						vb = { x: p.x - (p.x - vb.x) * k, y: p.y - (p.y - vb.y) * k, w: vb.w * k, h: vb.h * k };
+						applyViewBox();
+					},
+					{ passive: false }
+				);
+
+				new ResizeObserver(() => {
+					const r = svg.getBoundingClientRect();
+					if (!r.width) return;
+					vb.h = vb.w * (r.height / r.width);
+					applyViewBox();
+				}).observe(svg);
+
+				let drag = null;
+
+				svg.addEventListener('pointerdown', (ev) => {
+					if (ev.button !== 0 || ev.target.closest('.edge')) return;
+					const nodeEl = ev.target.closest('.node');
+					const p = toSvg(ev);
+					if (nodeEl) {
+						const n = byId[nodeEl.dataset.id];
+						drag = { n, dx: p.x - n.x, dy: p.y - n.y, sx: ev.clientX, sy: ev.clientY, moved: false };
+					} else {
+						drag = { sx: ev.clientX, sy: ev.clientY, vb0: { ...vb }, moved: false };
+						svg.classList.add('panning');
+					}
+					svg.setPointerCapture(ev.pointerId);
+				});
+
+				svg.addEventListener('pointermove', (ev) => {
+					if (!drag) return;
+					if (Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 3) drag.moved = true;
+					if (!drag.moved) return;
+					if (drag.n) {
+						const p = toSvg(ev);
+						drag.n.x = p.x - drag.dx;
+						drag.n.y = p.y - drag.dy;
+						positionNodes();
+						routeEdges();
+					} else {
+						const r = svg.getBoundingClientRect();
+						vb.x = drag.vb0.x - ((ev.clientX - drag.sx) / r.width) * drag.vb0.w;
+						vb.y = drag.vb0.y - ((ev.clientY - drag.sy) / r.height) * drag.vb0.h;
+						applyViewBox();
+					}
+				});
+
+				function endDrag() {
+					if (!drag) return;
+					if (drag.n) {
+						if (drag.moved) savePositions();
+						else pin(pinned?.item === drag.n ? null : { kind: 'node', item: drag.n });
+					} else if (!drag.moved) {
+						pin(null);
+					}
+					drag = null;
+					svg.classList.remove('panning');
+				}
+				svg.addEventListener('pointerup', endDrag);
+				svg.addEventListener('pointercancel', endDrag);
+
+				document.addEventListener('keydown', (ev) => {
+					if (ev.key === 'Escape') pin(null);
+				});
+
+				document.getElementById('fit').addEventListener('click', fit);
+				document.getElementById('relayout').addEventListener('click', () => {
+					autoLayout();
+					savePositions();
+					render();
+					fit();
+				});
+
+				updateHrefs();
+				render();
+				fit();
+			})();
+		</script>
+	</body>
+</html>
