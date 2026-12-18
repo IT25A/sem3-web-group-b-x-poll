@@ -1,0 +1,3 @@
+# Written by `npm run sitemap`; contains absolute paths of the local machine (for the VS Code links).
+# The /sitemap route of the dev server builds the same page on the fly.
+sitemap.html

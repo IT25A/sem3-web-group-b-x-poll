@@ -16,6 +16,7 @@
 		dialog.close();
 		dialog.showModal();
 	};
+	$inspect(data.activePoll, 'activePoll');
 </script>
 
 {#if data.activePoll}
