@@ -1,14 +1,19 @@
-<h1>Edit</h1>
-<h2>Veranstaltung 1</h2>
-<p>Frage 1 <button>Delete</button></p>
-<ul>
-	<li><input type="text" value="Antwort 1" /></li>
-	<li><input type="text" value="Antwort 2" /></li>
-	<li><input type="text" value="Antwort 3" /></li>
-</ul>
-<button>Add Question</button>
-<hr />
-<div>
-	<button>Save</button>
-	<button>Cancel</button>
-</div>
+<script lang="ts">
+	const { data } = $props();
+</script>
+
+<h1>Edit Poll</h1>
+{#if data.poll}
+	<h2>{data.poll.title}</h2>
+	<p>{data.poll.description}</p>
+	{#each data.poll.questions as question}
+		<p>{question.question_text}</p>
+		<ul>
+			{#each question.answers as answer (answer.id)}
+				<li>{answer.answer_text}</li>
+			{/each}
+		</ul>
+	{/each}
+{:else}
+	<p>No poll found.</p>
+{/if}

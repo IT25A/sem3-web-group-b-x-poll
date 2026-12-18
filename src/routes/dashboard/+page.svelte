@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import type { Attachment } from 'svelte/attachments';
-
+	import type { PollWithQuestions } from '#lib/server/db/types.ts';
 	const { data } = $props();
 
 	function closePreview() {
@@ -12,26 +12,22 @@
 	// Progressive Enhancement: Ohne JS bleibt der Dialog per `open`-Attribut sichtbar.
 	// Mit JS machen wir daraus einen echten Modal (Fokus-Falle, inerter Hintergrund, ::backdrop).
 	// showModal() wirft bei einem bereits offenen Dialog, deshalb vorher close().
-	const showAsModal: Attachment<HTMLDialogElement> = (dialog) => {
-		dialog.close();
-		dialog.showModal();
-	};
-	$inspect(data.activePoll, 'activePoll');
+	let dialog: HTMLDialogElement | null = null;
+	let activePoll: PollWithQuestions | null = $state(null);
+	$inspect(activePoll, 'activePoll');
 </script>
 
-{#if data.activePoll}
-	<div class="backdrop"></div>
-	<dialog
-		open
-		{@attach showAsModal}
-		oncancel={(e) => {
-			// Escape: URL-Parameter entfernen, statt nur den Dialog auszublenden
-			e.preventDefault();
-			closePreview();
-		}}
-	>
-		<h2>{data.activePoll.title}</h2>
-		{#each data.activePoll.questions as question}
+<dialog
+	bind:this={dialog}
+	oncancel={(e) => {
+		// Escape: URL-Parameter entfernen, statt nur den Dialog auszublenden
+		e.preventDefault();
+		closePreview();
+	}}
+>
+	{#if activePoll}
+		<h2>{activePoll.title}</h2>
+		{#each activePoll.questions as question}
 			<p>{question.question_text}</p>
 			<ul>
 				{#each question.answers as answer (answer.id)}
@@ -40,15 +36,26 @@
 			</ul>
 			<hr />
 		{/each}
-		<a href={page.url.pathname} data-sveltekit-replacestate="true">Close </a>
-	</dialog>
-{/if}
+		<button onclick={() => dialog?.close()}>Close </button>
+	{:else}
+		<p>No active poll selected.</p>
+	{/if}
+</dialog>
+
 <h1>Dashboard</h1>
 <p>Hier werden u.a. die eigenen Veranstaltungen aufgelistet.</p>
 {#each data.polls as poll}
 	<div class="poll-card">
-		<!-- data-sveltekit-replacestate="true" sorgt dafür, dass wir unsere Browserhistory nicht zumüllen -->
-		<h2><a href="?poll={poll.id}" data-sveltekit-replacestate="true">{poll.title}</a></h2>
+		<button
+			onclick={() => {
+				activePoll = poll;
+				if (activePoll) {
+					dialog?.showModal();
+				}
+			}}
+		>
+			{poll.title}
+		</button>
 		<a href="/edit?poll={poll.id}">Edit</a>
 	</div>
 	<hr />

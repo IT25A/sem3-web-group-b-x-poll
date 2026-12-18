@@ -1,16 +1,17 @@
-import { getPollById, getQuestionsByPollId } from '#lib/server/db/queries/polls.ts';
+import { error } from '@sveltejs/kit';
+import { getPollWithQuestionsById } from '#lib/server/db/queries/polls.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ url }) => {
 	const id = url.searchParams.get('poll');
-	let activePoll = null;
-	if (id) {
-		const [poll, questions] = await Promise.all([
-			getPollById(Number(id)),
-			getQuestionsByPollId(Number(id))
-		]);
-		if (poll) activePoll = { ...poll, questions };
+	if (!id || isNaN(Number(id))) {
+		error(400, 'Invalid poll ID');
 	}
-
-	return { activePoll };
+	const poll = await getPollWithQuestionsById(Number(id));
+	if (!poll) {
+		error(404, 'Poll not found');
+	}
+	return { poll };
 };
+
+export const actions = {};
