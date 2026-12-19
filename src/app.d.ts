@@ -11,6 +11,8 @@ declare global {
 				username: string;
 				sub: string;
 			} | null;
+			/** Id of the user in our database (`users.id`), null if logged out or the sync failed */
+			userId: number | null;
 		}
 		// interface PageData {}
 		// interface PageState {}
