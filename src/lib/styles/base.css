@@ -1,0 +1,123 @@
+/* =====================================================================
+   Grundfarben für HTML-Elemente – nutzt die Tokens aus variables.css.
+   Alles in :where() → Spezifität 0, Komponenten-Styles gewinnen immer.
+   ===================================================================== */
+
+:where(html) {
+	background-color: var(--color-background-primary);
+	color: var(--color-foreground-primary);
+	/* native Checkboxen, Radios, Range-Slider, Progress */
+	accent-color: var(--color-background-accent);
+	font-family: 'Open Sans', sans-serif;
+}
+
+::selection {
+	background-color: var(--color-background-accent);
+	color: var(--color-foreground-on-accent);
+}
+
+/* ---------- Text ---------- */
+:where(h1, h2, h3, h4, h5, h6) {
+	color: var(--color-foreground-primary);
+}
+
+:where(small, figcaption, caption, legend, ::placeholder) {
+	color: var(--color-foreground-secondary);
+}
+
+:where(a) {
+	color: var(--color-foreground-accent);
+}
+:where(a:hover) {
+	color: var(--color-state-accent-hover);
+}
+
+:where(mark) {
+	background-color: var(--color-background-warning-subtle);
+	color: var(--color-foreground-primary);
+}
+
+:where(code, kbd, samp, pre) {
+	background-color: var(--color-background-secondary);
+	color: var(--color-foreground-primary);
+}
+
+:where(blockquote) {
+	border-inline-start: 4px solid var(--color-stroke-default);
+	color: var(--color-foreground-secondary);
+}
+
+:where(hr) {
+	border: none;
+	border-top: 1px solid var(--color-stroke-subtle);
+}
+
+/* ---------- Tabellen ---------- */
+:where(th, td) {
+	border-bottom: 1px solid var(--color-stroke-subtle);
+}
+:where(thead th) {
+	background-color: var(--color-background-secondary);
+	border-bottom-color: var(--color-stroke-default);
+}
+
+/* ---------- Formulare ---------- */
+:where(
+	input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+	select,
+	textarea
+) {
+	background-color: var(--color-background-primary);
+	color: var(--color-foreground-primary);
+	border: 1px solid var(--color-stroke-default);
+}
+:where(input, select, textarea):where(:hover) {
+	border-color: var(--color-stroke-strong);
+}
+:where(input, select, textarea):where(:user-invalid) {
+	border-color: var(--color-stroke-attention);
+}
+
+:where(fieldset) {
+	border: 1px solid var(--color-stroke-subtle);
+}
+
+/* ---------- Buttons ---------- */
+:where(button, input[type='button'], input[type='submit'], input[type='reset']) {
+	background-color: var(--color-background-accent);
+	color: var(--color-foreground-on-accent);
+	border: 1px solid transparent;
+	cursor: pointer;
+}
+:where(button, input[type='button'], input[type='submit'], input[type='reset']):where(:hover) {
+	background-color: var(--color-state-accent-hover);
+}
+:where(button, input[type='button'], input[type='submit'], input[type='reset']):where(:active) {
+	background-color: var(--color-state-accent-press);
+}
+
+/* ---------- Deaktiviert ---------- */
+:where(button, input, select, textarea):where(:disabled) {
+	background-color: var(--color-background-disabled);
+	color: var(--color-foreground-disabled);
+	border-color: var(--color-stroke-disabled);
+}
+
+/* ---------- Fokus (nur Tastatur) ---------- */
+:where(:focus-visible) {
+	outline: 2px solid var(--color-stroke-focus);
+	outline-offset: 2px;
+}
+
+/* ---------- Dialog ---------- */
+:where(dialog) {
+	background-color: var(--color-background-primary);
+	color: var(--color-foreground-primary);
+	border: 1px solid var(--color-stroke-subtle);
+}
+:where(dialog)::backdrop {
+	background-color: oklch(from var(--neutral) 10% c h / 0.4);
+}
+:where(body) {
+	margin: 0;
+}
