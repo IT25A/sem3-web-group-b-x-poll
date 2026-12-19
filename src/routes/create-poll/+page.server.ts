@@ -1,44 +1,58 @@
-import {fail} from '@sveltejs/kit';
-import {createPollWithQuestions, getAllPolls, type NewQuestion } from '#lib/server/db/queries/polls.ts';
-import type { Question } from '#lib/server/db/types.ts';
-import type {Actions, PageServerLoad} from './$types';
+import { fail } from '@sveltejs/kit';
+import { requireUser } from '#lib/server/auth/guard.ts';
+import { createPoll, listPollsForUser } from '#lib/server/db/queries/polls.ts';
+import { formatIssues, isValidationError } from '#lib/question-types.ts';
+import type { PollInput, QuestionInput, QuestionType } from '#lib/server/db/types.ts';
+import type { Actions, PageServerLoad } from './$types';
 
-type QuestionType = Question['type'];
+// the types this form can create so far
 const QUESTION_TYPES: QuestionType[] = ['single', 'multiple', 'text', 'rating'];
 
-export const load: PageServerLoad = async () => {
-    const polls = await getAllPolls();
-    return {polls};
+export const load: PageServerLoad = async (event) => {
+	const user = requireUser(event);
+	const polls = await listPollsForUser(user.id);
+	return { polls };
 };
 
 export const actions = {
-    createPoll: async ({ request }) => {
-        const formData = await request.formData();
-        const title = String(formData.get('title'));
-        const description = String(formData.get('description'));
-        const questionCount = Number(formData.get('questionCount'));
+	createPoll: async (event) => {
+		const user = requireUser(event);
+		const formData = await event.request.formData();
+		const questionCount = Number(formData.get('questionCount'));
 
-        const questions: NewQuestion[] = [];
-        for (let i = 0; i < questionCount; i++) {
-            const optionCount = Number(formData.get(`questions/${i}/optionCount`));
-            const options: string[] = [];
+		const questions: QuestionInput[] = [];
+		for (let i = 0; i < questionCount; i++) {
+			const optionCount = Number(formData.get(`questions/${i}/optionCount`));
+			const options: { label: string }[] = [];
 
-            for (let j = 0; j < optionCount; j++) {
-                options.push(String(formData.get(`questions/${i}/options/${j}`)));
-            }
+			for (let j = 0; j < optionCount; j++) {
+				options.push({ label: String(formData.get(`questions/${i}/options/${j}`)) });
+			}
 
-            const questionType = String(formData.get(`questions/${i}/type`));
-            if (!QUESTION_TYPES.includes(questionType as QuestionType)) {
-                return fail(400, { message: `Invalid question type: ${questionType}` });
-            }
+			const questionType = String(formData.get(`questions/${i}/type`));
+			if (!QUESTION_TYPES.includes(questionType as QuestionType)) {
+				return fail(400, { message: `Invalid question type: ${questionType}` });
+			}
 
-            questions.push({
-                type: questionType as QuestionType,
-                question_text: String(formData.get(`questions/${i}/text`)),
-                answers: options
-            });
-        }
+			questions.push({
+				type: questionType as QuestionType,
+				question_text: String(formData.get(`questions/${i}/text`)),
+				// text and rating questions have no options
+				options: questionType === 'single' || questionType === 'multiple' ? options : []
+			});
+		}
 
-        await createPollWithQuestions(title, description, questions);
-    }
+		const input: PollInput = {
+			title: String(formData.get('title')),
+			description: String(formData.get('description')),
+			questions
+		};
+
+		try {
+			await createPoll(user.id, input);
+		} catch (error) {
+			if (isValidationError(error)) return fail(400, { message: formatIssues(error.issues) });
+			throw error;
+		}
+	}
 } satisfies Actions;
