@@ -1,0 +1,197 @@
+/* =====================================================================
+   BASISFARBEN – nur hier ändern, alle Tokens darunter leiten sich ab.
+   Format: oklch(Helligkeit Chroma Farbton)
+   ===================================================================== */
+:root {
+	--primary: oklch(58.792% 0.18113 260.597);
+	/* Grautöne mit leichtem Stich der Primärfarbe – Chroma auf 0 = neutrales Grau */
+	--neutral: oklch(from var(--primary) 50% 0.015 h);
+	--attention: oklch(55% 0.21 25);
+	--success: oklch(55% 0.15 150);
+	--warning: oklch(78% 0.16 75);
+	--information: oklch(55% 0.15 235);
+}
+
+/* =====================================================================
+   FARBSCHEMA
+   Standard: folgt der Systemeinstellung.
+   Erzwingen: <html data-theme="light"> bzw. <html data-theme="dark">
+   ===================================================================== */
+:root {
+	color-scheme: light dark;
+}
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+:root[data-theme='dark'] {
+	color-scheme: dark;
+}
+
+/* =====================================================================
+   Semantische Tokens – light-dark(Hell-Wert, Dunkel-Wert)
+   - Helligkeit (l) wird fest gesetzt bzw. relativ verschoben, Farbton (h) bleibt.
+   - Vollfarbige Flächen (accent, attention, …) sind in beiden Modi gleich,
+     farbiger Text/Rahmen wird im Dark Mode aufgehellt.
+   - "on-*": schwarz oder weiß, je nachdem wie hell die Hintergrundfarbe ist
+     (l > 0.65 → dunkle Schrift, sonst helle Schrift).
+   ===================================================================== */
+:root {
+	/* ---------- Background ---------- */
+	--color-background-primary: light-dark(
+		oklch(from var(--neutral) 100% 0 h),
+		oklch(from var(--neutral) 17% c h)
+	);
+	--color-background-secondary: light-dark(
+		oklch(from var(--neutral) 97% calc(c * 0.5) h),
+		oklch(from var(--neutral) 21% c h)
+	);
+	--color-background-tertiary: light-dark(
+		oklch(from var(--neutral) 93% c h),
+		oklch(from var(--neutral) 26% c h)
+	);
+	--color-background-strong: light-dark(
+		oklch(from var(--neutral) 25% c h),
+		oklch(from var(--neutral) 85% c h)
+	);
+	--color-background-inverse: light-dark(
+		oklch(from var(--neutral) 20% c h),
+		oklch(from var(--neutral) 95% calc(c * 0.5) h)
+	);
+	--color-background-disabled: light-dark(
+		oklch(from var(--neutral) 90% calc(c * 0.5) h),
+		oklch(from var(--neutral) 28% calc(c * 0.5) h)
+	);
+
+	--color-background-accent: var(--primary);
+	--color-background-accent-subtle: light-dark(
+		oklch(from var(--primary) 95% calc(c * 0.2) h),
+		oklch(from var(--primary) 25% calc(c * 0.35) h)
+	);
+	--color-background-attention: var(--attention);
+	--color-background-attention-subtle: light-dark(
+		oklch(from var(--attention) 95% calc(c * 0.2) h),
+		oklch(from var(--attention) 25% calc(c * 0.35) h)
+	);
+	--color-background-success: var(--success);
+	--color-background-success-subtle: light-dark(
+		oklch(from var(--success) 95% calc(c * 0.2) h),
+		oklch(from var(--success) 25% calc(c * 0.35) h)
+	);
+	--color-background-warning: var(--warning);
+	--color-background-warning-subtle: light-dark(
+		oklch(from var(--warning) 96% calc(c * 0.25) h),
+		oklch(from var(--warning) 26% calc(c * 0.3) h)
+	);
+	--color-background-information: var(--information);
+	--color-background-information-subtle: light-dark(
+		oklch(from var(--information) 95% calc(c * 0.2) h),
+		oklch(from var(--information) 25% calc(c * 0.35) h)
+	);
+
+	/* ---------- Foreground (Text & Icons) ---------- */
+	--color-foreground-primary: light-dark(
+		oklch(from var(--neutral) 20% c h),
+		oklch(from var(--neutral) 95% calc(c * 0.5) h)
+	);
+	--color-foreground-secondary: light-dark(
+		oklch(from var(--neutral) 45% c h),
+		oklch(from var(--neutral) 75% c h)
+	);
+	--color-foreground-disabled: light-dark(
+		oklch(from var(--neutral) 65% c h),
+		oklch(from var(--neutral) 45% c h)
+	);
+	--color-foreground-on-inverse: light-dark(
+		oklch(from var(--neutral) 98% calc(c * 0.5) h),
+		oklch(from var(--neutral) 15% c h)
+	);
+
+	/* farbiger Text – hell: max. 45–50 % Helligkeit, dunkel: min. 72 % */
+	--color-foreground-accent: light-dark(
+		oklch(from var(--primary) min(l, 0.5) c h),
+		oklch(from var(--primary) max(l, 0.72) c h)
+	);
+	--color-foreground-attention: light-dark(
+		oklch(from var(--attention) min(l, 0.5) c h),
+		oklch(from var(--attention) max(l, 0.72) c h)
+	);
+	--color-foreground-success: light-dark(
+		oklch(from var(--success) min(l, 0.45) c h),
+		oklch(from var(--success) max(l, 0.72) c h)
+	);
+	--color-foreground-warning: light-dark(
+		oklch(from var(--warning) min(l, 0.45) c h),
+		oklch(from var(--warning) max(l, 0.78) c h)
+	);
+	--color-foreground-information: light-dark(
+		oklch(from var(--information) min(l, 0.5) c h),
+		oklch(from var(--information) max(l, 0.72) c h)
+	);
+
+	/* Text auf vollfarbigem Hintergrund – automatisch schwarz oder weiß, in beiden Modi */
+	--color-foreground-on-accent: oklch(from var(--primary) clamp(0, (0.65 - l) * 999, 1) 0 h);
+	--color-foreground-on-attention: oklch(from var(--attention) clamp(0, (0.65 - l) * 999, 1) 0 h);
+	--color-foreground-on-success: oklch(from var(--success) clamp(0, (0.65 - l) * 999, 1) 0 h);
+	--color-foreground-on-warning: oklch(from var(--warning) clamp(0, (0.65 - l) * 999, 1) 0 h);
+	--color-foreground-on-information: oklch(
+		from var(--information) clamp(0, (0.65 - l) * 999, 1) 0 h
+	);
+
+	/* ---------- Stroke (Rahmen & Trennlinien) ---------- */
+	--color-stroke-default: light-dark(
+		oklch(from var(--neutral) 80% c h),
+		oklch(from var(--neutral) 38% c h)
+	);
+	--color-stroke-subtle: light-dark(
+		oklch(from var(--neutral) 90% c h),
+		oklch(from var(--neutral) 28% c h)
+	);
+	--color-stroke-strong: light-dark(
+		oklch(from var(--neutral) 45% c h),
+		oklch(from var(--neutral) 70% c h)
+	);
+	--color-stroke-disabled: light-dark(
+		oklch(from var(--neutral) 88% calc(c * 0.5) h),
+		oklch(from var(--neutral) 30% calc(c * 0.5) h)
+	);
+	--color-stroke-accent: var(--color-foreground-accent);
+	--color-stroke-attention: var(--color-foreground-attention);
+	--color-stroke-success: var(--color-foreground-success);
+	--color-stroke-warning: light-dark(
+		oklch(from var(--warning) min(l, 0.6) c h),
+		oklch(from var(--warning) max(l, 0.75) c h)
+	);
+	--color-stroke-information: var(--color-foreground-information);
+	--color-stroke-focus: light-dark(
+		oklch(from var(--primary) l c h / 0.6),
+		oklch(from var(--primary) max(l, 0.72) c h / 0.7)
+	);
+
+	/* ---------- State (Hover / Press) ---------- */
+	/* hell: abdunkeln, dunkel: aufhellen */
+	--color-state-accent-hover: light-dark(
+		oklch(from var(--primary) calc(l - 0.06) c h),
+		oklch(from var(--primary) calc(l + 0.06) c h)
+	);
+	--color-state-accent-press: light-dark(
+		oklch(from var(--primary) calc(l - 0.12) c h),
+		oklch(from var(--primary) calc(l + 0.12) c h)
+	);
+	--color-state-attention-hover: light-dark(
+		oklch(from var(--attention) calc(l - 0.06) c h),
+		oklch(from var(--attention) calc(l + 0.06) c h)
+	);
+	--color-state-attention-press: light-dark(
+		oklch(from var(--attention) calc(l - 0.12) c h),
+		oklch(from var(--attention) calc(l + 0.12) c h)
+	);
+	/* für neutrale Flächen (Listen, Ghost-Buttons): halbtransparent, passt auf jeden Hintergrund */
+	--color-state-secondary-hover: light-dark(
+		oklch(from var(--neutral) 20% c h / 0.06),
+		oklch(from var(--neutral) 95% c h / 0.08)
+	);
+	--color-state-secondary-press: light-dark(
+		oklch(from var(--neutral) 20% c h / 0.12),
+		oklch(from var(--neutral) 95% c h / 0.16)
+	);
+}
