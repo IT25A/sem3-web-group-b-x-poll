@@ -1,3 +1,4 @@
+import { error } from '@sveltejs/kit';
 import { sequence, type Handle } from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
@@ -33,6 +34,12 @@ async function syncUser(user: NonNullable<App.Locals['user']>): Promise<number |
 	}
 }
 
+// routes in src/routes/(dev) only exist while developing
+const blockDevRoutes: Handle = ({ event, resolve }) => {
+	if (!import.meta.env.DEV && event.route.id?.startsWith('/(dev)')) error(404, 'Not found');
+	return resolve(event);
+};
+
 const sessionHandle: Handle = async ({ event, resolve }) => {
 	const session = await auth.api.getSession({ headers: event.request.headers });
 	event.locals.user = session?.user ?? null;
@@ -48,4 +55,4 @@ const protectHandle: Handle = ({ event, resolve }) => {
 const authHandle: Handle = ({ event, resolve }) =>
 	svelteKitHandler({ event, resolve, auth, building });
 
-export const handle = sequence(sessionHandle, protectHandle, authHandle);
+export const handle = sequence(blockDevRoutes, sessionHandle, protectHandle, authHandle);
