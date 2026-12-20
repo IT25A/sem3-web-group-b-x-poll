@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** Frame of the admin pages: live shell, tabs and the shared look of the search, table and pages. */
+	/** Frame of the admin pages: live shell, tabs and the shared look of search, table, messages and pages. */
 	import { page } from '$app/state';
 	import LiveShell from '#lib/components/LiveShell.svelte';
 	import LogoutButton from '#lib/components/LogoutButton.svelte';
@@ -230,6 +230,50 @@
 	.admin :global(.tag.accent) {
 		border-color: var(--color-stroke-accent);
 		color: var(--color-foreground-accent);
+	}
+
+	.admin :global(td.actions) {
+		width: 1%;
+		text-align: right;
+		vertical-align: middle;
+	}
+
+	.admin :global(button.danger) {
+		padding: var(--space-1) var(--space-3);
+		border: 1px solid currentColor;
+		background: transparent;
+		color: var(--color-foreground-attention);
+		font: inherit;
+		font-size: 0.875rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.admin :global(button.danger:hover:not(:disabled)) {
+		background: var(--color-background-attention-subtle);
+	}
+
+	.admin :global(button.danger:disabled) {
+		cursor: default;
+		opacity: 0.5;
+	}
+
+	.admin :global(.message) {
+		margin: 0 0 var(--space-4);
+		padding: var(--space-3) var(--space-4);
+		border-left: 4px solid var(--color-stroke-accent);
+		background: var(--color-background-primary);
+	}
+
+	.admin :global(.message.error) {
+		border-left-color: var(--color-foreground-attention);
+		background: var(--color-background-attention-subtle);
+		color: var(--color-foreground-attention);
+	}
+
+	.admin :global(.table-wrap[aria-busy='true']) {
+		opacity: 0.6;
+		transition: opacity 0.15s;
 	}
 
 	.admin :global(.sr-only) {

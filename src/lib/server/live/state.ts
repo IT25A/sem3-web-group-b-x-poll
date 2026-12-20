@@ -255,6 +255,17 @@ export async function resetSession(live: Live): Promise<void> {
 	publish(live.sessionId, 'question');
 }
 
+/**
+ * Forgets the live state of sessions that were deleted (admin area). The open pages reload
+ * and find no session any more.
+ */
+export function dropLives(sessionIds: number[]): void {
+	for (const id of sessionIds) {
+		lives.delete(id);
+		publish(id, 'question');
+	}
+}
+
 /** Ends the session in the database and removes its live state. */
 export async function endLive(live: Live): Promise<void> {
 	await endSession(live.sessionId);
