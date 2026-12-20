@@ -1,14 +1,14 @@
 <script lang="ts">
 	/**
 	 * Frame of the pages for logged-in users (dashboard, editor, sessions, archive, admin):
-	 * the live shell with theme switch, name and log-out, plus tabs between the areas.
+	 * the live shell with name and log-out (the theme switch comes from the shell), plus tabs
+	 * between the areas.
 	 * Name and admin flag come from the `(protected)` layout.
 	 */
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import LiveShell from './LiveShell.svelte';
 	import LogoutButton from './LogoutButton.svelte';
-	import ThemeToggle from './ThemeToggle.svelte';
 
 	let {
 		view = null,
@@ -51,7 +51,6 @@
 
 <LiveShell {view} homeHref="/">
 	{#snippet meta()}
-		<ThemeToggle />
 		{#if userName}<span class="user">{userName}</span>{/if}
 		<LogoutButton class="app-logout" />
 	{/snippet}
