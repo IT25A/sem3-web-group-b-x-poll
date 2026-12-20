@@ -73,6 +73,13 @@ export function apiUser(event: RequestEvent) {
 	return { ...event.locals.user, id: event.locals.userId };
 }
 
+/** The logged-in admin (member of ADMIN_GROUP): `401` if logged out, `403` for everyone else. */
+export function apiAdmin(event: RequestEvent) {
+	const user = apiUser(event);
+	if (!event.locals.isAdmin) throw new ApiError(403, 'forbidden', 'Only admins may do this');
+	return user;
+}
+
 /** A numeric route parameter such as `[id]`; anything else is a `404`. */
 export function idParam(event: RequestEvent, name = 'id'): number {
 	const id = Number((event.params as Record<string, string | undefined>)[name]);

@@ -45,5 +45,9 @@ export const variables = defineEnvVars({
 	POSTGRES_PASSWORD: { schema: secret('POSTGRES_PASSWORD', 16) },
 	POSTGRES_DB: { schema: identifier('POSTGRES_DB') },
 	POSTGRES_HOST: { schema: hostname('POSTGRES_HOST') },
-	POSTGRES_PORT: { schema: port('POSTGRES_PORT') }
+	POSTGRES_PORT: { schema: port('POSTGRES_PORT') },
+	ADMIN_GROUP: {
+		description: 'OIDC group whose members may open the admin pages; unset = nobody is admin',
+		schema: (value) => value?.trim() || undefined
+	}
 });
