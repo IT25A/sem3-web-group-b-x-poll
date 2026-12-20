@@ -90,7 +90,13 @@ function questionsJson(withSolutions: boolean): string {
 // ---------------------------------------------------------------------------
 
 /** The polls a user owns or is a member of, newest change first. */
-export function listPollsForUser(userId: number, options: { archived?: boolean } = {}) {
+export function listPollsForUser(
+	userId: number,
+	options: { archived?: boolean; limit?: number } = {}
+) {
+	const params: unknown[] = [userId, options.archived ?? false];
+	if (options.limit !== undefined) params.push(options.limit);
+
 	return query<PollListItem>(
 		`SELECT ${POLL_COLUMNS},
 		        ${ROLE_EXPRESSION} AS role,
@@ -99,8 +105,9 @@ export function listPollsForUser(userId: number, options: { archived?: boolean }
 		 ${MEMBER_JOIN}
 		 WHERE (p.owner_id = $1 OR m.user_id IS NOT NULL)
 		   AND (p.archived_at IS NOT NULL) = $2
-		 ORDER BY p.updated_at DESC, p.id DESC`,
-		[userId, options.archived ?? false]
+		 ORDER BY p.updated_at DESC, p.id DESC
+		 ${options.limit !== undefined ? `LIMIT $3` : ''}`,
+		params
 	);
 }
 
