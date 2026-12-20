@@ -1,9 +1,12 @@
 import { error, redirect, type RequestEvent } from '@sveltejs/kit';
 import { ADMIN_GROUP } from '$app/env/private';
+import { isInAnyGroup, parseAdminGroups } from './admin-groups.ts';
 
-/** Whether the user is in the admin group of the identity provider (ADMIN_GROUP). */
+const adminGroups = parseAdminGroups(ADMIN_GROUP);
+
+/** Whether the user is in one of the admin groups of the identity provider (ADMIN_GROUP). */
 export function isAdmin(user: App.Locals['user']): boolean {
-	return !!ADMIN_GROUP && !!user?.groups?.includes(ADMIN_GROUP);
+	return isInAnyGroup(user?.groups, adminGroups);
 }
 
 /** Lets only admins through: logged-out users go to the login, everyone else gets a 403. */
