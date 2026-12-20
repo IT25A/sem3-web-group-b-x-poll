@@ -43,6 +43,10 @@
 	}
 </script>
 
+<svelte:head>
+	<title>Create poll (old form) - x-poll</title>
+</svelte:head>
+
 <main>
 	<h1>Create a poll</h1>
 
@@ -66,7 +70,11 @@
 
 		<label>
 			Description
-			<textarea bind:value={description} name="description" rows="3" placeholder="What is this poll about?"></textarea>
+			<textarea
+				bind:value={description}
+				name="description"
+				rows="3"
+				placeholder="What is this poll about?"></textarea>
 		</label>
 
 		<h2>Questions</h2>
@@ -92,7 +100,11 @@
 					{#if hasOptions(question.type)}
 						<ul>
 							{#each question.options as _, j}
-							<input type="hidden" name="questions/{i}/optionCount" value={question.options.length} />
+								<input
+									type="hidden"
+									name="questions/{i}/optionCount"
+									value={question.options.length}
+								/>
 								<li>
 									<input
 										type="text"
@@ -146,7 +158,6 @@
 			</li>
 		{/each}
 	</ul>
-
 </main>
 
 <style>

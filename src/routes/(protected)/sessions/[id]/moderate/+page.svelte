@@ -136,7 +136,7 @@
 								<span class="type">
 									{QUESTION_TYPE_INFO[question.type].label}
 									{#if question.votes > 0}
-										· {question.votes} {question.votes === 1 ? 'answer' : 'answers'}
+										- {question.votes} {question.votes === 1 ? 'answer' : 'answers'}
 									{/if}
 								</span>
 							</span>

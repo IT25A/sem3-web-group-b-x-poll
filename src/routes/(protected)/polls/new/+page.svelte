@@ -23,7 +23,7 @@
 </script>
 
 <svelte:head>
-	<title>New poll · x-poll</title>
+	<title>New poll - x-poll</title>
 </svelte:head>
 
 <AppShell view="New poll" width="narrow">

@@ -50,7 +50,7 @@
 </script>
 
 <svelte:head>
-	<title>Archive · x-poll</title>
+	<title>Archive - x-poll</title>
 </svelte:head>
 
 <AppShell view="Archive">
@@ -95,7 +95,7 @@
 					{#if poll.description}<p class="description">{poll.description}</p>{/if}
 					<p class="meta">
 						{poll.question_count === 1 ? '1 question' : `${poll.question_count} questions`}
-						{#if poll.archived_at}· archived {formatDate(poll.archived_at)}{/if}
+						{#if poll.archived_at}- archived {formatDate(poll.archived_at)}{/if}
 					</p>
 					{#if poll.role !== 'viewer'}
 						<button

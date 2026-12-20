@@ -247,7 +247,7 @@
 	<a class="back" href="/dashboard">← All polls</a>
 	<div class="head-row">
 		<div class="head-title">
-			<p class="eyebrow">{canEdit ? 'Editor' : 'Preview'}{archived ? ' · Archived' : ''}</p>
+			<p class="eyebrow">{canEdit ? 'Editor' : 'Preview'}{archived ? ' - Archived' : ''}</p>
 			<h1>{(canEdit ? draft.title : poll.title).trim() || 'Untitled poll'}</h1>
 		</div>
 		{#if canEdit}

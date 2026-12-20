@@ -6,7 +6,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.poll.title} · Editor · x-poll</title>
+	<title>{data.poll.title} - Editor - x-poll</title>
 </svelte:head>
 
 <AppShell view="Editor" width="medium">

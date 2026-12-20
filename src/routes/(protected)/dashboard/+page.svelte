@@ -34,7 +34,7 @@
 </script>
 
 <svelte:head>
-	<title>Dashboard · x-poll</title>
+	<title>Dashboard - x-poll</title>
 </svelte:head>
 
 <AppShell view="Dashboard">
@@ -114,7 +114,7 @@
 						<li>
 							<strong class="past-title">{session.poll_title}</strong>
 							<span class="past-meta">
-								{formatDate(session.created_at)} · {participantCount(session.participants)}
+								{formatDate(session.created_at)} - {participantCount(session.participants)}
 							</span>
 							<a class="past-link" href="/sessions/{session.id}/results">Results →</a>
 						</li>
@@ -128,7 +128,7 @@
 		{#if selectedPoll}
 			<header class="dialog-header">
 				<div>
-					<p class="eyebrow">Preview · {questionCount(selectedPoll.questions.length)}</p>
+					<p class="eyebrow">Preview - {questionCount(selectedPoll.questions.length)}</p>
 					<h2 id="preview-title">{selectedPoll.title}</h2>
 				</div>
 				<form method="dialog">

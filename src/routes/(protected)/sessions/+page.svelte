@@ -64,7 +64,7 @@
 </script>
 
 <svelte:head>
-	<title>Sessions · x-poll</title>
+	<title>Sessions - x-poll</title>
 </svelte:head>
 
 <AppShell view="Sessions">
@@ -138,7 +138,7 @@
 							<td>{formatDate(session.created_at)}</td>
 							<td>
 								{#if running}
-									<span class="tag accent">Running · {session.join_code}</span>
+									<span class="tag accent">Running - {session.join_code}</span>
 								{:else}
 									<span class="tag">Ended</span>
 								{/if}

@@ -21,7 +21,7 @@
 </script>
 
 <svelte:head>
-	<title>Log in · x-poll</title>
+	<title>Log in - x-poll</title>
 </svelte:head>
 
 <LiveShell homeHref="/">

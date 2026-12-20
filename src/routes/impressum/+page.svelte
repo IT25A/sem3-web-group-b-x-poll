@@ -10,7 +10,7 @@
 </script>
 
 <svelte:head>
-	<title>Legal notice · x-poll</title>
+	<title>Legal notice - x-poll</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
