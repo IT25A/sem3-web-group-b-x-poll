@@ -6,7 +6,6 @@
 	"scripts": {
 		"dev": "vite dev",
 		"migrate": "node --env-file-if-exists=.env scripts/migrate.js",
-		"dummyQuestions": "node --env-file-if-exists=.env scripts/dummyQuestions.js",
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",

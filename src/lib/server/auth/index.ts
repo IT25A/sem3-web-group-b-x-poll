@@ -42,14 +42,11 @@ export const auth = betterAuth({
 					clientSecret: OIDC_CLIENT_SECRET,
 					scopes: ['openid', 'profile', 'email', 'groups'],
 					postLogoutRedirectURI: `${ORIGIN}/`,
-					mapProfileToUser: (profile) => {
-						console.log('Profile from OIDC provider:', profile);
-						return {
-							username: profile.preferred_username,
-							sub: profile.sub,
-							groups: Array.isArray(profile.groups) ? profile.groups.map(String) : []
-						};
-					},
+					mapProfileToUser: (profile) => ({
+						username: profile.preferred_username,
+						sub: profile.sub,
+						groups: Array.isArray(profile.groups) ? profile.groups.map(String) : []
+					}),
 					overrideUserInfo: true
 				}
 			]
