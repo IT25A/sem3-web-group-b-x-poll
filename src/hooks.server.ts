@@ -3,7 +3,7 @@ import { sequence, type Handle } from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { auth } from '#lib/server/auth/index.ts';
-import { requireLogin } from '#lib/server/auth/guard.ts';
+import { isAdmin, requireLogin } from '#lib/server/auth/guard.ts';
 import { upsertUser } from '#lib/server/db/queries/users.ts';
 
 /**
@@ -44,6 +44,7 @@ const sessionHandle: Handle = async ({ event, resolve }) => {
 	const session = await auth.api.getSession({ headers: event.request.headers });
 	event.locals.user = session?.user ?? null;
 	event.locals.userId = event.locals.user ? await syncUser(event.locals.user) : null;
+	event.locals.isAdmin = isAdmin(event.locals.user);
 	return resolve(event);
 };
 

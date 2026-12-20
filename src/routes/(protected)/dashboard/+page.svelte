@@ -40,6 +40,7 @@
 
 <LiveShell view="Dashboard" homeHref="/">
 	{#snippet meta()}
+		{#if data.isAdmin}<a class="admin-link" href="/admin/users">Admin</a>{/if}
 		<span class="user">{data.user.name}</span>
 		<LogoutButton label="Log out" class="logout-btn" />
 	{/snippet}
@@ -161,6 +162,16 @@
 
 <style>
 	/* ---------- bar ---------- */
+	.admin-link {
+		color: var(--color-foreground-primary);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.admin-link:hover {
+		color: var(--color-foreground-accent);
+	}
+
 	.user {
 		overflow: hidden;
 		text-overflow: ellipsis;

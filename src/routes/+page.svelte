@@ -153,7 +153,10 @@
 		</div>
 	</section>
 
-	<footer>x-poll – A student project at HWR Berlin</footer>
+	<footer>
+		x-poll – A student project at HWR Berlin
+		<a href="/impressum">Legal notice (Impressum)</a>
+	</footer>
 </LiveShell>
 
 <style>
@@ -453,6 +456,15 @@
 		color: var(--color-foreground-secondary);
 		font-size: 0.875rem;
 		text-align: center;
+	}
+
+	footer a {
+		margin-left: var(--space-4);
+		color: inherit;
+	}
+
+	footer a:hover {
+		color: var(--color-foreground-accent);
 	}
 
 	.sr-only {
