@@ -60,6 +60,9 @@ Where data goes through which channel:
 | `/sessions/[id]/present`  | presentation view (code, QR code, results)  |
 | `/sessions/[id]/results`  | results of a session                        |
 | `/s/[code]`               | participant view (vote, results, solution)  |
+| `/admin/users`            | admin: all users, search, delete            |
+| `/admin/polls`            | admin: all polls, search, filter, delete    |
+| `/impressum`              | legal notice                                |
 
 Development and prototype pages: `/seed-polls`, `/colors`, `/create-poll`, `/poll/*`,
 `/oidc-example`.
@@ -81,11 +84,17 @@ All endpoints need a login (`401` otherwise) and answer errors as
 | `POST /api/polls/[id]/duplicates` | copy a poll                                      | 201     | editor                                      |
 | `GET /api/sessions`               | list sessions (`status`, `poll_id`, `q`, paging) | 200     | `/sessions`                                 |
 | `PATCH /api/sessions/[id]`        | end a session (`{ ended: true }`)                | 200     | `/sessions`                                 |
+| `GET /api/admin/users`            | admin: list all users (`q`, paging)              | 200     | `/admin/users`                              |
+| `DELETE /api/admin/users/[id]`    | admin: delete a user with their polls            | 204     | `/admin/users`                              |
+| `GET /api/admin/polls`            | admin: list all polls (`q`, `status`, paging)    | 200     | `/admin/polls`                              |
+| `DELETE /api/admin/polls/[id]`    | admin: delete any poll with its sessions         | 204     | `/admin/polls`                              |
 
 Status codes: `400` bad request, `401` not signed in, `403` no permission, `404` not found
 (also when the user has no access), `409` conflict, `422` validation failed.
 
 - **Roles:** `owner`, `editor` and `viewer` per poll. Only owners may delete, viewers cannot change.
+- **Admins:** members of the OIDC group in `ADMIN_GROUP` may use `/api/admin/*` (`403` for
+  everyone else). Deleting your own account answers `409`.
 - **Optimistic locking:** `PUT` carries `expected_updated_at`; a poll saved by somebody else
   meanwhile answers `409` (`conflict`).
 - **Locked polls:** once a poll has sessions, only texts, correct options and solutions can

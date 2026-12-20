@@ -7,6 +7,7 @@ import { replaceState } from '$app/navigation';
 import { callApi } from '#lib/api-client.ts';
 import type { Page } from '#lib/server/db/types.ts';
 
+/** A paged API list with filters, loading state and error; see the module comment. */
 export class ApiList<T> {
 	/** The current page of results; null until the first answer */
 	result = $state<Page<T> | null>(null);

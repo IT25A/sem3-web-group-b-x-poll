@@ -30,6 +30,7 @@ import type {
 	PublicPollWithQuestions
 } from '../types.ts';
 
+/** The poll does not exist (any more). */
 export class PollNotFoundError extends Error {
 	constructor(pollId: number) {
 		super(`Poll ${pollId} not found`);
