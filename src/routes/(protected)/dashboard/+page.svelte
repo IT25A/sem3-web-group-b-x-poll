@@ -11,9 +11,37 @@
 		selectedPoll = poll;
 		previewDialog?.showModal();
 	}
+
+	// fixed time zone, so server and browser render the same text
+	function formatDate(date: Date) {
+		return date.toLocaleString('de-DE', {
+			dateStyle: 'short',
+			timeStyle: 'short',
+			timeZone: 'Europe/Berlin'
+		});
+	}
 </script>
 
 <div class="dashboard">
+	{#if data.runningSessions.length > 0}
+		<section class="sessions">
+			<h2>Laufende Sessions</h2>
+			<ul>
+				{#each data.runningSessions as session (session.id)}
+					<li>
+						<strong>{session.poll_title}</strong>
+						· Code {session.join_code} · {session.participants} Teilnehmer
+						{#if session.is_moderator}
+							<a href="/sessions/{session.id}/moderate">Moderieren</a>
+							<a href="/sessions/{session.id}/present" target="_blank">Präsentieren</a>
+						{/if}
+						<a href="/sessions/{session.id}/results">Ergebnisse</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
 	{#if data.polls.length > 0}
 		<h1>Meine Umfragen</h1>
 		<a href="/polls/new" class="link-btn create">Neue Umfrage</a>
@@ -35,6 +63,21 @@
 			<a href="/polls/new" class="create-btn">Umfrage erstellen</a>
 		</div>
 	{/if}
+
+	{#if data.pastSessions.length > 0}
+		<section class="sessions">
+			<h2>Vergangene Sessions</h2>
+			<ul>
+				{#each data.pastSessions as session (session.id)}
+					<li>
+						<strong>{session.poll_title}</strong>
+						· {formatDate(session.created_at)} · {session.participants} Teilnehmer
+						<a href="/sessions/{session.id}/results">Ergebnisse</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 </div>
 
 <dialog bind:this={previewDialog} closedby="any" aria-labelledby="preview-title">
@@ -48,8 +91,11 @@
 			</header>
 			<div>
 				<a href="/polls/{selectedPoll.id}/edit" class="link-btn">Bearbeiten</a>
-				<!-- TODO: Präsentieren implementieren -->
-				<a href="/poll" class="link-btn">Präsentieren</a>
+				<form method="POST" action="/polls/{selectedPoll.id}/start" class="start-form">
+					<button class="link-btn" disabled={selectedPoll.questions.length === 0}>
+						Session starten
+					</button>
+				</form>
 			</div>
 			<Preview poll={selectedPoll} />
 		</div>
@@ -64,6 +110,16 @@
 		justify-content: center;
 		align-items: center;
 	}
+	.sessions {
+		width: 100%;
+	}
+	.sessions ul {
+		list-style: none;
+		padding: 0;
+	}
+	.sessions li {
+		padding: 0.25rem 0;
+	}
 	.link-btn {
 		text-decoration: none;
 		color: white;
@@ -71,6 +127,13 @@
 		padding: 0.25em;
 		border-radius: 0.25em;
 		cursor: pointer;
+	}
+	button.link-btn {
+		border: none;
+		font: inherit;
+	}
+	.start-form {
+		display: inline;
 	}
 	.link-btn:hover {
 		transform: scale(102%);

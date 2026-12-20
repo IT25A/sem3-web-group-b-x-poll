@@ -36,7 +36,9 @@ function generateJoinCode(): string {
 }
 
 function isUniqueViolation(error: unknown): boolean {
-	return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '23505';
+	return (
+		typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '23505'
+	);
 }
 
 const SESSION_COLUMNS = `s.id, s.poll_id, s.created_by, s.join_code, s.created_at, s.expires_at`;
@@ -76,11 +78,14 @@ const SESSION_WITH_POLL = `
 	FROM poll_sessions s
 	JOIN polls p ON p.id = s.poll_id`;
 
-/** For joining and live control: only finds sessions whose code has not expired. */
-export function getSessionByCode(code: string) {
+/**
+ * For joining and live control: only finds sessions whose code has not expired.
+ * `includeEnded: true` also finds ended ones (to tell "ended" from "never existed").
+ */
+export function getSessionByCode(code: string, options: { includeEnded?: boolean } = {}) {
 	return queryOne<SessionWithPoll>(
 		`${SESSION_WITH_POLL}
-		 WHERE s.join_code = $1 AND s.expires_at > now()`,
+		 WHERE s.join_code = $1 ${options.includeEnded ? '' : 'AND s.expires_at > now()'}`,
 		[code.trim().toUpperCase()]
 	);
 }
@@ -102,16 +107,17 @@ const HAS_POLL_ACCESS = `(p.owner_id = $1 OR EXISTS (
 
 /**
  * All sessions a user may see results of (as moderator or via the poll), newest first,
- * with the number of participants.
+ * with the number of participants. `active: true` lists only the running ones.
  */
-export function listSessionsForUser(userId: number) {
+export function listSessionsForUser(userId: number, options: { active?: boolean } = {}) {
 	return query<SessionListItem>(
 		`SELECT ${SESSION_COLUMNS}, p.title AS poll_title,
 		        (SELECT count(DISTINCT a.voter_key)::int FROM answers a WHERE a.session_id = s.id) AS participants,
 		        ${IS_MODERATOR} AS is_moderator
 		 FROM poll_sessions s
 		 JOIN polls p ON p.id = s.poll_id
-		 WHERE ${IS_MODERATOR} OR ${HAS_POLL_ACCESS}
+		 WHERE (${IS_MODERATOR} OR ${HAS_POLL_ACCESS})
+		   ${options.active ? 'AND s.expires_at > now()' : ''}
 		 ORDER BY s.created_at DESC, s.id DESC`,
 		[userId]
 	);
@@ -170,8 +176,27 @@ export async function removeSessionModerator(sessionId: number, userId: number):
 }
 
 // ---------------------------------------------------------------------------
-// Cleanup
+// End and cleanup
 // ---------------------------------------------------------------------------
+
+/** Is the join code still valid? (Ended sessions have `expires_at` in the past.) */
+export function isSessionActive(session: Pick<PollSession, 'expires_at'>): boolean {
+	return session.expires_at.getTime() > Date.now();
+}
+
+/**
+ * Ends a session now: the join code stops working, the results stay.
+ * Returns false if the session was unknown or already over.
+ */
+export async function endSession(sessionId: number): Promise<boolean> {
+	const rows = await query(
+		`UPDATE poll_sessions SET expires_at = now()
+		 WHERE id = $1 AND expires_at > now()
+		 RETURNING id`,
+		[sessionId]
+	);
+	return rows.length > 0;
+}
 
 /** Deletes all answers of a session (the "reset" button while testing). Returns the count. */
 export async function deleteSessionAnswers(sessionId: number): Promise<number> {
