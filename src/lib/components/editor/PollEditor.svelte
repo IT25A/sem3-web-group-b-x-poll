@@ -5,9 +5,11 @@
 	 *
 	 * The component reads `poll` once. The page re-creates it (`{#key}`) for another poll.
 	 */
+	import { onMount } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { callApi } from '#lib/api-client.ts';
 	import Preview from '#lib/components/Preview.svelte';
+	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import {
 		copyQuestion,
 		issuesOfPoll,
@@ -19,6 +21,12 @@
 		toInput,
 		validateDraft
 	} from '#lib/editor-draft.ts';
+	import {
+		clearStoredDraft,
+		readStoredDraft,
+		writeStoredDraft,
+		type StoredDraft
+	} from '#lib/editor-storage.ts';
 	import {
 		QUESTION_TYPES,
 		QUESTION_TYPE_INFO,
@@ -69,6 +77,40 @@
 	const clientIssues = $derived(validateDraft(draft));
 	const issues = $derived(attempted ? (clientIssues.length > 0 ? clientIssues : serverIssues) : []);
 	const dirty = $derived(snapshot(draft) !== savedSnapshot);
+
+	/** A draft from an earlier visit that was never saved; the banner offers to restore it. */
+	let storedDraft = $state<StoredDraft | null>(null);
+
+	onMount(() => {
+		if (!canEdit) return;
+		const found = readStoredDraft(localStorage, poll.id);
+		if (found && snapshot(found.draft) !== savedSnapshot) storedDraft = found;
+		else clearStoredDraft(localStorage, poll.id);
+	});
+
+	// Keeps the unsaved draft in LocalStorage (shortly after the last change) and removes it
+	// when nothing is unsaved any more. Waits while the restore banner is open.
+	$effect(() => {
+		if (!canEdit || storedDraft) return;
+		const current = $state.snapshot(draft);
+		const unsaved = dirty;
+		const timer = setTimeout(() => {
+			if (unsaved) writeStoredDraft(localStorage, poll.id, current, updatedAt);
+			else clearStoredDraft(localStorage, poll.id);
+		}, 500);
+		return () => clearTimeout(timer);
+	});
+
+	function restoreDraft() {
+		if (!storedDraft) return;
+		draft = storedDraft.draft;
+		storedDraft = null;
+	}
+
+	function discardDraft() {
+		clearStoredDraft(localStorage, poll.id);
+		storedDraft = null;
+	}
 
 	beforeNavigate(({ cancel, willUnload }) => {
 		if (
@@ -147,7 +189,11 @@
 
 	/** Archives (`true`) or restores (`false`) the poll (`PATCH /api/polls/[id]`). */
 	async function setArchived(value: boolean) {
-		if (value && dirty && !confirm('Deine ungespeicherten Änderungen gehen verloren. Archivieren?')) {
+		if (
+			value &&
+			dirty &&
+			!confirm('Deine ungespeicherten Änderungen gehen verloren. Archivieren?')
+		) {
 			return;
 		}
 		const result = await callApi('PATCH', `/api/polls/${poll.id}`, { archived: value });
@@ -164,10 +210,12 @@
 
 	/** Deletes the poll for good (`DELETE /api/polls/[id]`), possible without sessions only. */
 	async function remove() {
-		if (!confirm('Diesen Poll endgültig löschen? Das kann nicht rückgängig gemacht werden.')) return;
+		if (!confirm('Diesen Poll endgültig löschen? Das kann nicht rückgängig gemacht werden.'))
+			return;
 		const result = await callApi('DELETE', `/api/polls/${poll.id}`);
 		if (!result.ok) return fail(result.error.message);
 
+		clearStoredDraft(localStorage, poll.id);
 		leaving = true;
 		await goto('/dashboard');
 	}
@@ -194,6 +242,22 @@
 	<Preview poll={{ ...poll, role }} />
 {:else}
 	<h1>Poll bearbeiten</h1>
+
+	<ThemeToggle />
+
+	{#if storedDraft}
+		<p class="notice" role="status">
+			Es gibt einen ungespeicherten Entwurf von {new Date(storedDraft.stored_at).toLocaleString(
+				'de-DE',
+				{ dateStyle: 'short', timeStyle: 'short' }
+			)}.
+			{#if storedDraft.base !== updatedAt}
+				Der Poll wurde seitdem geändert, Speichern überschreibt die neuere Version.
+			{/if}
+			<button type="button" onclick={restoreDraft}>Wiederherstellen</button>
+			<button type="button" onclick={discardDraft}>Verwerfen</button>
+		</p>
+	{/if}
 
 	<nav class="links">
 		<a href="/sessions?poll_id={poll.id}">Sessions dieses Polls</a>
