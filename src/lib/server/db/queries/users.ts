@@ -20,10 +20,12 @@ export async function upsertUser(user: NewUser): Promise<User> {
 	))!;
 }
 
+/** Finds a user by database id. */
 export function getUserById(id: number) {
 	return queryOne<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [id]);
 }
 
+/** Finds a user by the OIDC subject. */
 export function getUserBySub(sub: string) {
 	return queryOne<User>(`SELECT ${USER_COLUMNS} FROM users WHERE sub = $1`, [sub]);
 }

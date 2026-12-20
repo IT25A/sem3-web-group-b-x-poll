@@ -113,10 +113,12 @@ export async function getLive(session: SessionWithPoll): Promise<Live> {
 // What the pages show
 // ---------------------------------------------------------------------------
 
+/** The question of the live session that is currently shown. */
 export function currentQuestion(live: Live): PublicQuestionWithOptions {
 	return live.questions[live.index];
 }
 
+/** Position of the current question and the number of questions. */
 export function getProgress(live: Live) {
 	return { index: live.index, total: live.questions.length };
 }
@@ -224,6 +226,7 @@ export async function castVote(
 // Moderator actions
 // ---------------------------------------------------------------------------
 
+/** Shows the question at the index (limited to the existing questions) and informs the clients. */
 export function goToQuestion(live: Live, index: number): void {
 	const clamped = Math.min(Math.max(index, 0), live.questions.length - 1);
 	if (clamped === live.index) return;
@@ -252,6 +255,7 @@ export async function resetSession(live: Live): Promise<void> {
 	publish(live.sessionId, 'question');
 }
 
+/** Ends the session in the database and removes its live state. */
 export async function endLive(live: Live): Promise<void> {
 	await endSession(live.sessionId);
 	live.expiresAt = Date.now();

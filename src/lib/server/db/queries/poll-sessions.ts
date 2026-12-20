@@ -216,6 +216,7 @@ export async function addSessionModerator(sessionId: number, userId: number): Pr
 	return rows.length > 0;
 }
 
+/** Removes a moderator from a session. */
 export async function removeSessionModerator(sessionId: number, userId: number): Promise<boolean> {
 	const rows = await query(
 		`DELETE FROM session_moderators WHERE session_id = $1 AND user_id = $2 RETURNING session_id`,

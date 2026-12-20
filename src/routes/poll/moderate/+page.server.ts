@@ -9,6 +9,7 @@ import {
 	setShowResults
 } from '#lib/server/poll/store.ts';
 
+/** Loads the prototype moderator view. */
 export function load({ depends }) {
 	depends('app:poll');
 	const question = getCurrentQuestion();

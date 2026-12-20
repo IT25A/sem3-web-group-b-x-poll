@@ -595,6 +595,7 @@ export async function archivePoll(pollId: number): Promise<boolean> {
 	return rows.length > 0;
 }
 
+/** Takes a poll out of the archive; `false` if it was not archived. */
 export async function restorePoll(pollId: number): Promise<boolean> {
 	const rows = await query(
 		`UPDATE polls SET archived_at = NULL, updated_at = now()
@@ -627,6 +628,7 @@ export function deletePoll(pollId: number): Promise<boolean> {
 // Members
 // ---------------------------------------------------------------------------
 
+/** Lists the members of a poll with their roles. */
 export function listPollMembers(pollId: number) {
 	return query<PollMember>(
 		`SELECT m.poll_id, m.user_id, m.role, u.name, u.username, u.email
@@ -658,6 +660,7 @@ export async function addPollMember(
 	return rows.length > 0;
 }
 
+/** Changes the role of an existing member; `false` if the user is no member. */
 export async function setPollMemberRole(
 	pollId: number,
 	userId: number,
@@ -670,6 +673,7 @@ export async function setPollMemberRole(
 	return rows.length > 0;
 }
 
+/** Removes a member from a poll. */
 export async function removePollMember(pollId: number, userId: number): Promise<boolean> {
 	const rows = await query(
 		`DELETE FROM poll_members WHERE poll_id = $1 AND user_id = $2 RETURNING poll_id`,

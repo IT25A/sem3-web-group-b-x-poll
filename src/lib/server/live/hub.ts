@@ -18,6 +18,7 @@ function subscribe(sessionId: number, listener: Listener): () => void {
 	};
 }
 
+/** Sends an event to everybody who listens to the session. */
 export function publish(sessionId: number, event: LiveEvent): void {
 	for (const listener of listeners.get(sessionId) ?? []) {
 		try {

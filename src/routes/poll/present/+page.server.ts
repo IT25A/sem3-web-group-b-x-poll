@@ -6,6 +6,7 @@ import {
 	getTotalVotes
 } from '#lib/server/poll/store.ts';
 
+/** Loads the prototype presentation view. */
 export async function load({ url, depends }) {
 	depends('app:poll');
 	const question = getCurrentQuestion();

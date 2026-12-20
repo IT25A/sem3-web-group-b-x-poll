@@ -1,5 +1,6 @@
 import { error, redirect, type RequestEvent } from '@sveltejs/kit';
 
+/** Returns the signed-in user or redirects to the login page. */
 export function requireLogin(event: RequestEvent) {
 	if (!event.locals.user) {
 		const target = event.url.pathname + event.url.search;
