@@ -1,8 +1,8 @@
 /** Demo polls for development: `/seed-polls` creates them for the logged-in user. */
 import type { PollInput, QuestionInput } from '#lib/question-types.ts';
-import { QUESTIONS } from '#lib/server/poll/questions.ts';
+import { QUESTIONS } from './demo-questions.ts';
 
-/** One question per type (the sample questions of the /poll prototype), with a few solutions. */
+/** One question per type (the sample questions of `demo-questions.ts`), with a few solutions. */
 function allTypes(): QuestionInput[] {
 	return QUESTIONS.map((question): QuestionInput => {
 		const input: QuestionInput = {

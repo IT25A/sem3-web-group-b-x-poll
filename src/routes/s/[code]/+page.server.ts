@@ -9,10 +9,11 @@ import {
 	isRevealed,
 	voterKey
 } from '#lib/server/live/state.ts';
-import { getVoterId } from '#lib/server/poll/voter.ts';
+import { getVoterId } from '#lib/server/live/voter.ts';
 
 const ENDED = 'This session has ended.';
 
+/** Loads the participant view of the session with the join code. */
 export async function load({ params, cookies, url, depends }) {
 	depends('app:poll');
 	const session = await getSessionByCode(params.code, { includeEnded: true });
