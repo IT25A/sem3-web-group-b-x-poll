@@ -5,7 +5,7 @@
 	 *
 	 * The component reads `poll` once. The page re-creates it (`{#key}`) for another poll.
 	 */
-	import { beforeNavigate } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { callApi } from '#lib/api-client.ts';
 	import Preview from '#lib/components/Preview.svelte';
 	import {
@@ -51,6 +51,13 @@
 	// svelte-ignore state_referenced_locally
 	let savedSnapshot = $state(snapshot(draft));
 
+	// svelte-ignore state_referenced_locally
+	let archived = $state(poll.archived_at !== null);
+	// svelte-ignore state_referenced_locally
+	let savedQuestionCount = $state(poll.questions.length);
+	/** The page is left on purpose (poll deleted or archived): no question about unsaved changes. */
+	let leaving = false;
+
 	let saving = $state(false);
 	/** Errors are only shown after the first attempt to save, so a new poll is not full of red. */
 	let attempted = $state(false);
@@ -66,6 +73,7 @@
 	beforeNavigate(({ cancel, willUnload }) => {
 		if (
 			dirty &&
+			!leaving &&
 			!willUnload &&
 			!confirm('Ungespeicherte Änderungen gehen verloren. Seite verlassen?')
 		) {
@@ -78,6 +86,7 @@
 		draft = toDraft(saved);
 		updatedAt = saved.updated_at;
 		savedSnapshot = snapshot(draft);
+		savedQuestionCount = saved.questions.length;
 		serverIssues = [];
 		conflict = false;
 	}
@@ -125,6 +134,44 @@
 		}
 	}
 
+	function fail(text: string) {
+		message = { ok: false, text };
+	}
+
+	/** Copies the saved poll (`POST /api/polls/[id]/duplicates`) and opens the copy. */
+	async function duplicate() {
+		const result = await callApi<{ id: number }>('POST', `/api/polls/${poll.id}/duplicates`);
+		if (result.ok) await goto(`/polls/${result.data.id}/edit`);
+		else fail(result.error.message);
+	}
+
+	/** Archives (`true`) or restores (`false`) the poll (`PATCH /api/polls/[id]`). */
+	async function setArchived(value: boolean) {
+		if (value && dirty && !confirm('Deine ungespeicherten Änderungen gehen verloren. Archivieren?')) {
+			return;
+		}
+		const result = await callApi('PATCH', `/api/polls/${poll.id}`, { archived: value });
+		if (!result.ok) return fail(result.error.message);
+
+		archived = value;
+		if (value) {
+			leaving = true;
+			await goto('/dashboard');
+		} else {
+			message = { ok: true, text: 'Poll wiederhergestellt.' };
+		}
+	}
+
+	/** Deletes the poll for good (`DELETE /api/polls/[id]`), possible without sessions only. */
+	async function remove() {
+		if (!confirm('Diesen Poll endgültig löschen? Das kann nicht rückgängig gemacht werden.')) return;
+		const result = await callApi('DELETE', `/api/polls/${poll.id}`);
+		if (!result.ok) return fail(result.error.message);
+
+		leaving = true;
+		await goto('/dashboard');
+	}
+
 	function addQuestion() {
 		draft.questions.push(newQuestion(newType));
 	}
@@ -147,6 +194,25 @@
 	<Preview poll={{ ...poll, role }} />
 {:else}
 	<h1>Poll bearbeiten</h1>
+
+	<nav class="links">
+		<a href="/sessions?poll_id={poll.id}">Sessions dieses Polls</a>
+		<a href="/polls/archive">Archivierte Umfragen</a>
+		<!-- a separate form: forms cannot be nested -->
+		<form method="POST" action="/polls/{poll.id}/start">
+			<button type="submit" disabled={dirty || savedQuestionCount === 0 || archived}>
+				Session starten
+			</button>
+		</form>
+		{#if dirty}<small>Zum Starten zuerst speichern.</small>{/if}
+	</nav>
+
+	{#if archived}
+		<p class="notice">
+			Dieser Poll ist archiviert: Er steht nicht im Dashboard und kann nicht gestartet werden.
+			<button type="button" onclick={() => setArchived(false)}>Wiederherstellen</button>
+		</p>
+	{/if}
 
 	{#if locked}
 		<p class="notice">
@@ -223,6 +289,19 @@
 			{/if}
 		</div>
 	</form>
+
+	<details class="menu">
+		<summary>Weitere Aktionen</summary>
+		<button type="button" onclick={duplicate} disabled={dirty}>Poll duplizieren</button>
+		{#if dirty}<small>Zum Duplizieren zuerst speichern.</small>{/if}
+		{#if !archived}
+			<button type="button" onclick={() => setArchived(true)}>Archivieren</button>
+		{/if}
+		{#if role === 'owner'}
+			<button type="button" onclick={remove} disabled={locked}>Löschen</button>
+			{#if locked}<small>Mit Sessions nicht möglich, archiviere den Poll stattdessen.</small>{/if}
+		{/if}
+	</details>
 {/if}
 
 <style>
@@ -241,6 +320,18 @@
 	.errors,
 	.error {
 		color: var(--color-foreground-attention);
+	}
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 1rem;
+	}
+	.menu {
+		margin-block: 2rem;
+	}
+	.menu button {
+		margin-inline-end: 0.5rem;
 	}
 	.add {
 		display: flex;
