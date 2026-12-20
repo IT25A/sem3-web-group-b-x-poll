@@ -4,12 +4,34 @@
 	 * The field names are the ones `answerFromFormData` (answer-validation.ts) expects.
 	 */
 	import type { PublicQuestionWithOptions } from '#lib/server/db/types.ts';
+	import { formatDate } from '#lib/chart-bins.ts';
 	import RankingInput from './RankingInput.svelte';
 
 	let { question }: { question: PublicQuestionWithOptions } = $props();
 
+	// id of the hint text, linked to the field with aria-describedby
+	const hintId = $derived(`hint-${question.id}`);
+
 	// shows the current value of the slider
-	let sliderValue = $state('');
+	let sliderValue = $state<number | null>(null);
+
+	/** Number of decimal places of a step, e.g. 0.25 → 2, 5 → 0. */
+	function decimalsOf(step: number): number {
+		const text = String(step);
+		return text.includes('.') ? text.split('.')[1].length : 0;
+	}
+
+	/** Example times for the time hint, e.g. step 15 → "09:00, 09:15, 09:30". */
+	function exampleTimes(stepMinutes: number): string {
+		return [0, 1, 2]
+			.map((index) => {
+				const minutes = 9 * 60 + index * stepMinutes;
+				const hh = String(Math.floor(minutes / 60) % 24).padStart(2, '0');
+				const mm = String(minutes % 60).padStart(2, '0');
+				return `${hh}:${mm}`;
+			})
+			.join(', ');
+	}
 
 	// multiple choice: the checked option ids; once `max` are checked the others are locked
 	let selected = $state<number[]>([]);
@@ -102,18 +124,23 @@
 	</div>
 {:else if question.type === 'slider'}
 	{@const { min, max, step } = question.config}
+	<!-- all values with as many decimals as the step: 5.0, 5.5, 6.0 instead of 5, 5.5, 6 -->
+	{@const decimals = decimalsOf(step)}
+	{@const start = min + Math.round((max - min) / 2 / step) * step}
 	<label class="slider">
-		<output>{sliderValue || (min + max) / 2}</output>
+		<output>{(sliderValue ?? start).toFixed(decimals)}</output>
 		<input
 			type="range"
 			name="number"
 			{min}
 			{max}
 			{step}
-			value={(min + max) / 2}
-			oninput={(event) => (sliderValue = event.currentTarget.value)}
+			value={start}
+			oninput={(event) => (sliderValue = event.currentTarget.valueAsNumber)}
 		/>
-		<span class="range-ends" aria-hidden="true"><span>{min}</span><span>{max}</span></span>
+		<span class="range-ends" aria-hidden="true"
+			><span>{min.toFixed(decimals)}</span><span>{max.toFixed(decimals)}</span></span
+		>
 	</label>
 {:else if question.type === 'rating'}
 	<div class="scale">
@@ -125,15 +152,33 @@
 		{/each}
 	</div>
 {:else if question.type === 'number'}
+	{@const { min, max, decimals, unit } = question.config}
+	{@const suffix = unit ? ` ${unit}` : ''}
+	<p class="hint" id={hintId}>
+		{#if min !== null && max !== null}
+			Enter a number from {min}{suffix} to {max}{suffix}.
+		{:else if min !== null}
+			Enter a number of at least {min}{suffix}.
+		{:else if max !== null}
+			Enter a number of at most {max}{suffix}.
+		{:else}
+			Enter a number.
+		{/if}
+		{decimals === 0
+			? 'Whole numbers only.'
+			: `Up to ${decimals} decimal ${decimals === 1 ? 'place' : 'places'}.`}
+	</p>
 	<label class="row">
 		<input
 			class="control"
 			type="number"
 			name="number"
-			min={question.config.min ?? undefined}
-			max={question.config.max ?? undefined}
-			step={question.config.decimals === 0 ? 1 : 1 / 10 ** question.config.decimals}
-			inputmode="decimal"
+			min={min ?? undefined}
+			max={max ?? undefined}
+			step={decimals === 0 ? 1 : 1 / 10 ** decimals}
+			inputmode={decimals === 0 ? 'numeric' : 'decimal'}
+			aria-label="Number"
+			aria-describedby={hintId}
 			required
 		/>
 		{#if question.config.unit}<span class="unit">{question.config.unit}</span>{/if}
@@ -173,22 +218,43 @@
 		{/each}
 	</div>
 {:else if question.type === 'date'}
+	{@const { min, max } = question.config}
+	{#if min !== null || max !== null}
+		<p class="hint" id={hintId}>
+			{#if min !== null && max !== null}
+				Pick a date between {formatDate(min)} and {formatDate(max)}.
+			{:else if min !== null}
+				Pick a date on or after {formatDate(min)}.
+			{:else if max !== null}
+				Pick a date on or before {formatDate(max)}.
+			{/if}
+		</p>
+	{/if}
 	<input
 		class="control"
 		type="date"
 		name="date"
-		min={question.config.min ?? undefined}
-		max={question.config.max ?? undefined}
+		min={min ?? undefined}
+		max={max ?? undefined}
 		aria-label="Date"
+		aria-describedby={min !== null || max !== null ? hintId : undefined}
 		required
 	/>
 {:else if question.type === 'time'}
+	{@const step = question.config.step_minutes}
+	<!-- iOS ignores the step in its time picker, so the hint says it -->
+	{#if step > 1}
+		<p class="hint" id={hintId}>
+			Times in steps of {step} minutes, e.g. {exampleTimes(step)}.
+		</p>
+	{/if}
 	<input
 		class="control"
 		type="time"
 		name="time"
-		step={question.config.step_minutes * 60}
+		step={step * 60}
 		aria-label="Time"
+		aria-describedby={step > 1 ? hintId : undefined}
 		required
 	/>
 {/if}
