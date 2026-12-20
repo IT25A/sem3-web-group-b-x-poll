@@ -5,9 +5,11 @@
 	 * filled from `GET /api/polls`.
 	 */
 	import { onMount } from 'svelte';
-	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
-	import { page as route } from '$app/state';
+	import { page } from '$app/state';
 	import { callApi } from '#lib/api-client.ts';
+	import { ApiList } from '#lib/api-list.svelte.ts';
+	import AppShell from '#lib/components/AppShell.svelte';
+	import Pager from '#lib/components/Pager.svelte';
 	import type { Page } from '#lib/server/db/types.ts';
 
 	/** A session as the API sends it (dates are text). */
@@ -21,69 +23,16 @@
 		participants: number;
 		is_moderator: boolean;
 	}
-	interface PollOption {
-		id: number;
-		title: string;
-	}
 
 	// the poll can be preselected with `/sessions?poll_id=3` (link in the editor)
-	let pollId = $state(route.url.searchParams.get('poll_id') ?? '');
-	let status = $state('');
-	let q = $state('');
-	let pageNumber = $state(1);
-
-	let result = $state<Page<SessionRow> | null>(null);
-	let polls = $state<PollOption[]>([]);
-	let error = $state<string | null>(null);
-	let loading = $state(true);
-
-	const pageCount = $derived(result ? Math.max(Math.ceil(result.total / result.limit), 1) : 1);
-
-	/** Loads the current page of sessions with the current filters. */
-	async function load() {
-		loading = true;
-		const params = new URLSearchParams({ page: String(pageNumber), limit: '10' });
-		if (pollId) params.set('poll_id', pollId);
-		if (status) params.set('status', status);
-		if (q.trim()) params.set('q', q.trim());
-
-		const response = await callApi<Page<SessionRow>>('GET', `/api/sessions?${params}`);
-		if (response.ok) {
-			result = response.data;
-			error = null;
-		} else {
-			error = response.error.message;
-		}
-		loading = false;
-	}
-
-	/** A changed filter starts again at the first page. */
-	function filter() {
-		pageNumber = 1;
-		load();
-	}
-
-	function goToPage(next: number) {
-		pageNumber = next;
-		load();
-	}
-
-	/** Ends a running session (`PATCH /api/sessions/[id]`). */
-	async function end(session: SessionRow) {
-		if (!confirm(`Session "${session.poll_title}" (${session.join_code}) jetzt beenden?`)) return;
-		const response = await callApi('PATCH', `/api/sessions/${session.id}`, { ended: true });
-		if (response.ok) await load();
-		else error = response.error.message;
-	}
-
-	const isRunning = (session: SessionRow) => new Date(session.expires_at) > new Date();
-
-	const formatDate = (text: string) =>
-		new Date(text).toLocaleString('de-DE', {
-			dateStyle: 'short',
-			timeStyle: 'short',
-			timeZone: 'Europe/Berlin'
-		});
+	const list = new ApiList<SessionRow>(
+		'/api/sessions',
+		page.url.searchParams,
+		{ poll_id: '', status: '', q: '' },
+		10
+	);
+	let polls = $state<{ id: number; title: string }[]>([]);
+	let endingId = $state<number | null>(null);
 
 	onMount(async () => {
 		const response = await callApi<Page<{ id: number; title: string }>>(
@@ -91,151 +40,250 @@
 			'/api/polls?limit=100'
 		);
 		if (response.ok) polls = response.data.items;
-		await load();
+		await list.load();
 	});
+
+	/** Ends a running session (`PATCH /api/sessions/[id]`). */
+	async function end(session: SessionRow) {
+		if (!confirm(`End the session of “${session.poll_title}” (${session.join_code}) now?`)) return;
+		endingId = session.id;
+		const response = await callApi('PATCH', `/api/sessions/${session.id}`, { ended: true });
+		endingId = null;
+		if (response.ok) await list.load();
+		else list.error = response.error.message;
+	}
+
+	const isRunning = (session: SessionRow) => new Date(session.expires_at) > new Date();
+
+	const formatDate = (text: string) =>
+		new Date(text).toLocaleString('en-GB', {
+			dateStyle: 'medium',
+			timeStyle: 'short',
+			timeZone: 'Europe/Berlin'
+		});
 </script>
 
 <svelte:head>
-	<title>Sessions</title>
+	<title>Sessions · x-poll</title>
 </svelte:head>
 
-<main>
-	<p><a href="/dashboard">← Zurück zum Dashboard</a></p>
-	<h1>Sessions</h1>
-	<ThemeToggle />
+<AppShell view="Sessions">
+	<div class="page-head">
+		<div>
+			<p class="eyebrow">Sessions</p>
+			<h1>
+				All sessions
+				{#if list.result}<span class="count">{list.result.total}</span>{/if}
+			</h1>
+		</div>
+	</div>
 
 	<form
-		class="filters"
+		class="filters card"
+		role="search"
 		onsubmit={(event) => {
 			event.preventDefault();
-			filter();
+			list.search();
 		}}
 	>
-		<label>
+		<label class="field">
 			Poll
-			<select bind:value={pollId}>
-				<option value="">Alle</option>
+			<select bind:value={list.filters.poll_id} onchange={() => list.search()}>
+				<option value="">All polls</option>
 				{#each polls as poll (poll.id)}
 					<option value={String(poll.id)}>{poll.title}</option>
 				{/each}
 			</select>
 		</label>
-		<label>
+		<label class="field">
 			Status
-			<select bind:value={status}>
-				<option value="">Alle</option>
-				<option value="running">Laufend</option>
-				<option value="ended">Beendet</option>
+			<select bind:value={list.filters.status} onchange={() => list.search()}>
+				<option value="">All</option>
+				<option value="running">Running</option>
+				<option value="ended">Ended</option>
 			</select>
 		</label>
-		<label>
-			Titel enthält
-			<input type="search" bind:value={q} />
+		<label class="field grow">
+			Poll title contains
+			<input type="search" bind:value={list.filters.q} />
 		</label>
-		<button type="submit">Filtern</button>
+		<button class="button primary" type="submit">Search</button>
 	</form>
 
-	{#if error}
-		<p role="alert" class="error">{error}</p>
+	{#if list.error}
+		<p class="message error" role="alert">{list.error}</p>
 	{/if}
 
-	{#if result}
-		<p>{result.total} {result.total === 1 ? 'Session' : 'Sessions'}</p>
-		<table>
-			<thead>
-				<tr>
-					<th scope="col">Poll</th>
-					<th scope="col">Gestartet</th>
-					<th scope="col">Status</th>
-					<th scope="col">Teilnehmer</th>
-					<th scope="col">Aktionen</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each result.items as session (session.id)}
+	<div class="table-wrap card" aria-busy={list.loading}>
+		{#if !list.result}
+			<p class="empty">{list.error ? 'The sessions could not be loaded.' : 'Loading…'}</p>
+		{:else if list.result.items.length === 0}
+			<p class="empty">No sessions found.</p>
+		{:else}
+			<table>
+				<thead>
 					<tr>
-						<td>{session.poll_title}</td>
-						<td>{formatDate(session.created_at)}</td>
-						<td>{isRunning(session) ? `Läuft (Code ${session.join_code})` : 'Beendet'}</td>
-						<td>{session.participants}</td>
-						<td class="actions">
-							{#if isRunning(session) && session.is_moderator}
-								<a href="/sessions/{session.id}/moderate">Moderieren</a>
-								<a href="/sessions/{session.id}/present" target="_blank">Präsentieren</a>
-							{/if}
-							<a href="/sessions/{session.id}/results">Ergebnisse</a>
-							{#if isRunning(session) && session.is_moderator}
-								<button type="button" onclick={() => end(session)}>Beenden</button>
-							{/if}
-						</td>
+						<th scope="col">Poll</th>
+						<th scope="col">Started</th>
+						<th scope="col">Status</th>
+						<th scope="col" class="num">Participants</th>
+						<th scope="col"><span class="sr-only">Actions</span></th>
 					</tr>
-				{:else}
-					<tr><td colspan="5">Keine Sessions gefunden.</td></tr>
-				{/each}
-			</tbody>
-		</table>
+				</thead>
+				<tbody>
+					{#each list.result.items as session (session.id)}
+						{@const running = isRunning(session)}
+						<tr>
+							<td class="wide"><strong>{session.poll_title}</strong></td>
+							<td>{formatDate(session.created_at)}</td>
+							<td>
+								{#if running}
+									<span class="tag accent">Running · {session.join_code}</span>
+								{:else}
+									<span class="tag">Ended</span>
+								{/if}
+							</td>
+							<td class="num">{session.participants}</td>
+							<td>
+								<div class="actions">
+									{#if running && session.is_moderator}
+										<a class="button small primary" href="/sessions/{session.id}/moderate"
+											>Moderate</a
+										>
+										<a class="button small" href="/sessions/{session.id}/present" target="_blank">
+											Present ↗
+										</a>
+									{/if}
+									<a class="button small" href="/sessions/{session.id}/results">Results</a>
+									{#if running && session.is_moderator}
+										<button
+											type="button"
+											class="button small danger"
+											disabled={endingId !== null}
+											onclick={() => end(session)}
+										>
+											{endingId === session.id ? 'Ending…' : 'End'}
+										</button>
+									{/if}
+								</div>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{/if}
+	</div>
 
-		<nav class="pages" aria-label="Seiten">
-			<button
-				type="button"
-				disabled={pageNumber <= 1 || loading}
-				onclick={() => goToPage(pageNumber - 1)}
-			>
-				← Zurück
-			</button>
-			<span>Seite {pageNumber} von {pageCount}</span>
-			<button
-				type="button"
-				disabled={pageNumber >= pageCount || loading}
-				onclick={() => goToPage(pageNumber + 1)}
-			>
-				Weiter →
-			</button>
-		</nav>
-	{:else if loading}
-		<p>Lade …</p>
+	{#if list.result}
+		<Pager
+			page={list.page}
+			limit={list.result.limit}
+			total={list.result.total}
+			disabled={list.loading}
+			onpage={(next) => list.goTo(next)}
+		/>
 	{/if}
-</main>
+</AppShell>
 
 <style>
-	main {
-		max-width: 60rem;
-		margin: 2rem auto;
-		padding: 0 1rem;
+	h1 {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
 	}
+
+	.count {
+		padding: var(--space-1) var(--space-3);
+		background: var(--color-background-tertiary);
+		color: var(--color-foreground-secondary);
+		font-size: 1rem;
+		font-variant-numeric: tabular-nums;
+	}
+
 	.filters {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: end;
-		gap: 1rem;
-		margin-block-end: 1rem;
+		align-items: flex-end;
+		gap: var(--space-3);
+		margin-bottom: var(--space-4);
+		padding: var(--space-4);
 	}
-	.filters label {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
+
+	.filters .field {
+		min-width: 10rem;
 	}
+
+	.filters .grow {
+		flex: 1 1 12rem;
+	}
+
+	.table-wrap {
+		overflow-x: auto;
+		padding: 0;
+	}
+
+	.table-wrap[aria-busy='true'] {
+		opacity: 0.6;
+	}
+
 	table {
 		width: 100%;
 		border-collapse: collapse;
+		font-size: 0.9375rem;
 	}
+
 	th,
 	td {
-		padding: 0.5rem;
-		text-align: start;
+		padding: var(--space-3) var(--space-4);
+		text-align: left;
+		vertical-align: middle;
+		white-space: nowrap;
 	}
+
+	thead th {
+		border-bottom: 2px solid var(--color-stroke-default);
+		color: var(--color-foreground-secondary);
+		font-size: 0.8125rem;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	tbody tr + tr {
+		border-top: 1px solid var(--color-stroke-subtle);
+	}
+
+	tbody tr:hover {
+		background: var(--color-background-secondary);
+	}
+
+	.num {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.wide {
+		min-width: 12rem;
+		white-space: normal;
+	}
+
+	.tag {
+		display: inline-block;
+		padding: 0 var(--space-2);
+		border: 1px solid var(--color-stroke-default);
+		font-size: 0.8125rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.tag.accent {
+		border-color: var(--color-stroke-accent);
+		color: var(--color-foreground-accent);
+		font-weight: 600;
+	}
+
 	.actions {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 0.75rem;
-	}
-	.pages {
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-		margin-block: 1rem;
-	}
-	.error {
-		color: var(--color-foreground-attention);
+		justify-content: flex-end;
+		gap: var(--space-2);
 	}
 </style>

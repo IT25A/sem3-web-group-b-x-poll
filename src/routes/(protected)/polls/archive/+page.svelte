@@ -4,113 +4,178 @@
 	 * (`PATCH /api/polls/[id]`).
 	 */
 	import { onMount } from 'svelte';
-	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+	import { page } from '$app/state';
 	import { callApi } from '#lib/api-client.ts';
-	import type { Page } from '#lib/server/db/types.ts';
+	import { ApiList } from '#lib/api-list.svelte.ts';
+	import AppShell from '#lib/components/AppShell.svelte';
+	import Pager from '#lib/components/Pager.svelte';
+	import type { PollRole } from '#lib/server/db/types.ts';
 
 	interface PollRow {
 		id: number;
 		title: string;
 		description: string | null;
-		role: 'owner' | 'editor' | 'viewer';
+		role: PollRole;
+		question_count: number;
+		archived_at: string | null;
 	}
 
-	let result = $state<Page<PollRow> | null>(null);
-	let pageNumber = $state(1);
-	let error = $state<string | null>(null);
+	const list = new ApiList<PollRow>(
+		'/api/polls?archived=true',
+		page.url.searchParams,
+		{ q: '' },
+		12
+	);
+	let restoringId = $state<number | null>(null);
+	let notice = $state<string | null>(null);
 
-	const pageCount = $derived(result ? Math.max(Math.ceil(result.total / result.limit), 1) : 1);
+	onMount(() => list.load());
 
-	async function load() {
-		const response = await callApi<Page<PollRow>>(
-			'GET',
-			`/api/polls?archived=true&limit=10&page=${pageNumber}`
-		);
-		if (response.ok) {
-			result = response.data;
-			error = null;
-		} else {
-			error = response.error.message;
-		}
-	}
+	const formatDate = (date: string) =>
+		new Date(date).toLocaleDateString('en-GB', { dateStyle: 'medium', timeZone: 'Europe/Berlin' });
 
-	function goToPage(next: number) {
-		pageNumber = next;
-		load();
-	}
-
-	/** Takes a poll out of the archive; it shows up in the dashboard again. */
+	/** Takes a poll out of the archive; it shows up on the dashboard again. */
 	async function restore(poll: PollRow) {
+		restoringId = poll.id;
 		const response = await callApi('PATCH', `/api/polls/${poll.id}`, { archived: false });
-		if (response.ok) await load();
-		else error = response.error.message;
+		restoringId = null;
+		if (!response.ok) {
+			list.error = response.error.message;
+			return;
+		}
+		notice = `“${poll.title}” is back on the dashboard.`;
+		if (list.result?.items.length === 1 && list.page > 1) list.page -= 1;
+		await list.load();
 	}
-
-	onMount(load);
 </script>
 
 <svelte:head>
-	<title>Archivierte Umfragen</title>
+	<title>Archive · x-poll</title>
 </svelte:head>
 
-<main>
-	<p><a href="/dashboard">← Zurück zum Dashboard</a></p>
-	<h1>Archivierte Umfragen</h1>
-	<ThemeToggle />
+<AppShell view="Archive">
+	<div class="page-head">
+		<div>
+			<p class="eyebrow">Archive</p>
+			<h1>Archived polls</h1>
+			<p class="lead">Archived polls keep their results but are hidden from the dashboard.</p>
+		</div>
+		<form
+			class="search"
+			role="search"
+			onsubmit={(event) => {
+				event.preventDefault();
+				notice = null;
+				list.search();
+			}}
+		>
+			<label for="archive-search" class="sr-only">Search archived polls</label>
+			<input id="archive-search" type="search" bind:value={list.filters.q} placeholder="Title" />
+			<button class="button primary">Search</button>
+		</form>
+	</div>
 
-	{#if error}
-		<p role="alert" class="error">{error}</p>
+	{#if list.error}
+		<p class="message error" role="alert">{list.error}</p>
+	{:else if notice}
+		<p class="message" role="status">{notice}</p>
 	{/if}
 
-	{#if result}
-		<ul>
-			{#each result.items as poll (poll.id)}
-				<li>
-					<a href="/polls/{poll.id}/edit">{poll.title}</a>
+	{#if !list.result}
+		<p class="empty">{list.error ? 'The archive could not be loaded.' : 'Loading…'}</p>
+	{:else if list.result.items.length === 0}
+		<p class="empty card">
+			{list.filters.q ? `No archived polls match “${list.filters.q}”.` : 'The archive is empty.'}
+		</p>
+	{:else}
+		<ul class="grid" aria-busy={list.loading}>
+			{#each list.result.items as poll (poll.id)}
+				<li class="card poll">
+					<a class="title" href="/polls/{poll.id}/edit">{poll.title}</a>
+					{#if poll.description}<p class="description">{poll.description}</p>{/if}
+					<p class="meta">
+						{poll.question_count === 1 ? '1 question' : `${poll.question_count} questions`}
+						{#if poll.archived_at}· archived {formatDate(poll.archived_at)}{/if}
+					</p>
 					{#if poll.role !== 'viewer'}
-						<button type="button" onclick={() => restore(poll)}>Wiederherstellen</button>
+						<button
+							type="button"
+							class="button small"
+							disabled={restoringId !== null}
+							onclick={() => restore(poll)}
+						>
+							{restoringId === poll.id ? 'Restoring…' : '↺ Restore'}
+						</button>
 					{/if}
 				</li>
-			{:else}
-				<li>Keine archivierten Umfragen.</li>
 			{/each}
 		</ul>
-
-		{#if pageCount > 1}
-			<nav class="pages" aria-label="Seiten">
-				<button type="button" disabled={pageNumber <= 1} onclick={() => goToPage(pageNumber - 1)}>
-					← Zurück
-				</button>
-				<span>Seite {pageNumber} von {pageCount}</span>
-				<button
-					type="button"
-					disabled={pageNumber >= pageCount}
-					onclick={() => goToPage(pageNumber + 1)}
-				>
-					Weiter →
-				</button>
-			</nav>
-		{/if}
-	{:else}
-		<p>Lade …</p>
+		<Pager
+			page={list.page}
+			limit={list.result.limit}
+			total={list.result.total}
+			disabled={list.loading}
+			onpage={(next) => list.goTo(next)}
+		/>
 	{/if}
-</main>
+</AppShell>
 
 <style>
-	main {
-		max-width: 40rem;
-		margin: 2rem auto;
-		padding: 0 1rem;
-	}
-	li {
-		margin-block: 0.5rem;
-	}
-	.pages {
+	.search {
 		display: flex;
-		align-items: center;
-		gap: 1rem;
+		gap: var(--space-2);
 	}
-	.error {
-		color: var(--color-foreground-attention);
+
+	.search input {
+		width: 14rem;
+	}
+
+	.grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+		gap: var(--space-4);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.grid[aria-busy='true'] {
+		opacity: 0.6;
+	}
+
+	.poll {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-2);
+		border-style: dashed;
+	}
+
+	.title {
+		color: var(--color-foreground-primary);
+		font-size: 1.125rem;
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	.title:hover {
+		color: var(--color-foreground-accent);
+	}
+
+	.description {
+		display: -webkit-box;
+		margin: 0;
+		overflow: hidden;
+		color: var(--color-foreground-secondary);
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+
+	.meta {
+		margin: auto 0 var(--space-1);
+		padding-top: var(--space-2);
+		color: var(--color-foreground-secondary);
+		font-size: 0.875rem;
 	}
 </style>

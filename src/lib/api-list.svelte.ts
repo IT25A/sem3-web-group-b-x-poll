@@ -23,7 +23,7 @@ export class ApiList<T> {
 	#request = 0;
 
 	/**
-	 * @param endpoint e.g. `/api/admin/users`
+	 * @param endpoint e.g. `/api/admin/users`; may carry fixed parameters (`/api/polls?archived=true`)
 	 * @param params query of the page URL, to start with its filters and page
 	 * @param defaults the filters with their default values (defaults are left out of the URL)
 	 */
@@ -62,7 +62,8 @@ export class ApiList<T> {
 		const request = ++this.#request;
 		this.loading = true;
 		params.set('limit', String(this.#limit));
-		const response = await callApi<Page<T>>('GET', `${this.#endpoint}?${params}`);
+		const separator = this.#endpoint.includes('?') ? '&' : '?';
+		const response = await callApi<Page<T>>('GET', `${this.#endpoint}${separator}${params}`);
 		if (request !== this.#request) return; // a newer request is on its way
 
 		this.loading = false;

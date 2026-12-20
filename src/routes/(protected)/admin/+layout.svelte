@@ -1,11 +1,10 @@
 <script lang="ts">
-	/** Frame of the admin pages: live shell, tabs and the shared look of search, table, messages and pages. */
+	/** Frame of the admin pages: app shell, sub-tabs and the shared look of search, table, messages and pages. */
 	import { page } from '$app/state';
-	import LiveShell from '#lib/components/LiveShell.svelte';
-	import LogoutButton from '#lib/components/LogoutButton.svelte';
+	import AppShell from '#lib/components/AppShell.svelte';
 	import type { LayoutProps } from './$types';
 
-	let { data, children }: LayoutProps = $props();
+	let { children }: LayoutProps = $props();
 
 	const TABS = [
 		{ href: '/admin/users', label: 'Users' },
@@ -13,13 +12,7 @@
 	];
 </script>
 
-<LiveShell view="Admin" homeHref="/">
-	{#snippet meta()}
-		<a class="bar-link" href="/dashboard">Dashboard</a>
-		<span class="user">{data.user.name}</span>
-		<LogoutButton class="admin-logout" />
-	{/snippet}
-
+<AppShell view="Admin">
 	<div class="admin">
 		<nav class="tabs" aria-label="Admin pages">
 			{#each TABS as tab (tab.href)}
@@ -30,54 +23,9 @@
 		</nav>
 		{@render children()}
 	</div>
-</LiveShell>
+</AppShell>
 
 <style>
-	.bar-link {
-		color: var(--color-foreground-primary);
-		font-weight: 600;
-		text-decoration: none;
-	}
-
-	.bar-link:hover {
-		color: var(--color-foreground-accent);
-	}
-
-	.user {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	:global(.admin-logout) {
-		flex: none;
-		padding: var(--space-1) var(--space-3);
-		border: 1px solid var(--color-stroke-default);
-		background: none;
-		color: var(--color-foreground-primary);
-		font: inherit;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	:global(.admin-logout:hover) {
-		background: var(--color-state-secondary-hover);
-	}
-
-	@media (max-width: 40rem) {
-		.user {
-			display: none;
-		}
-	}
-
-	.admin {
-		box-sizing: border-box;
-		width: 100%;
-		max-width: 72rem;
-		margin: 0 auto;
-		padding: var(--space-5) var(--space-5) var(--space-8);
-	}
-
 	.tabs {
 		display: flex;
 		gap: var(--space-1);
