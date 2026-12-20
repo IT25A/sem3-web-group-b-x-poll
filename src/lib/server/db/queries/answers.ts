@@ -218,6 +218,15 @@ export async function countParticipants(sessionId: number): Promise<number> {
 	return row?.count ?? 0;
 }
 
+/** Number of participants who answered one question. */
+export async function countAnswers(sessionId: number, questionId: number): Promise<number> {
+	const row = await queryOne<{ count: number }>(
+		`SELECT count(*)::int AS count FROM answers WHERE session_id = $1 AND question_id = $2`,
+		[sessionId, questionId]
+	);
+	return row?.count ?? 0;
+}
+
 // ---------------------------------------------------------------------------
 // Results
 // ---------------------------------------------------------------------------
