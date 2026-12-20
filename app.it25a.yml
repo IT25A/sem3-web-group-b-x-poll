@@ -14,7 +14,7 @@ services:
       POSTGRES_PORT: '5432' # must be a string, not a number
       POSTGRES_DB: x_poll_db
       POSTGRES_USER: x_poll_user
-      ADMIN_GROUP=app: x-poll:admin
+      ADMIN_GROUP: app:x-poll:admin
     secrets:
       - OIDC_CLIENT_SECRET
       - AUTH_SECRET
