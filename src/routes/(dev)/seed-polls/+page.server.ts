@@ -10,14 +10,14 @@ function requireDev() {
 }
 
 export const load: PageServerLoad = (event) => {
-	requireDev();
+	//requireDev();
 	requireUser(event);
 	return { polls: DEMO_POLLS.map((poll) => poll.title) };
 };
 
 export const actions = {
 	default: async (event) => {
-		requireDev();
+		// requireDev();
 		const user = requireUser(event);
 		for (const poll of DEMO_POLLS) await createPoll(user.id, poll);
 		redirect(303, '/dashboard');
