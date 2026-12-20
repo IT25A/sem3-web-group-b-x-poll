@@ -34,8 +34,12 @@
      farbiger Text/Rahmen wird im Dark Mode aufgehellt.
    - "on-*": schwarz oder weiß, je nachdem wie hell die Hintergrundfarbe ist
      (l > 0.65 → dunkle Schrift, sonst helle Schrift).
+   - [data-palette]: Elemente mit diesem Attribut berechnen die Tokens neu aus ihren
+     eigenen --primary / --neutral (z. B. eigene Akzentfarbe nur für die Live-Ansichten).
+     Ohne das Attribut ändert sich nichts.
    ===================================================================== */
-:root {
+:root,
+[data-palette] {
 	/* ---------- Background ---------- */
 	--color-background-primary: light-dark(
 		oklch(from var(--neutral) 100% 0 h),

@@ -1,6 +1,11 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { getSessionByCode } from '#lib/server/db/queries/poll-sessions.ts';
-import type { Actions } from './$types';
+import type { Actions, PageServerLoad } from './$types';
+
+/** Logged-in users get "Go to dashboard" instead of "Log in" on the start page. */
+export const load: PageServerLoad = ({ locals }) => {
+	return { loggedIn: locals.user !== null, userName: locals.user?.name ?? null };
+};
 
 export const actions = {
 	/** The code field of the start page: checks the code and opens the participant page. */

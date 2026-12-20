@@ -15,7 +15,8 @@ export function load({ depends }) {
 	return {
 		question,
 		...getProgress(),
-		questions: getQuestionList(),
+		// with the answer count, so the list can mark questions that were already voted on
+		questions: getQuestionList().map((entry) => ({ ...entry, votes: getTotalVotes(entry.id) })),
 		showResults: getShowResults(),
 		totalVotes: getTotalVotes(question.id)
 	};

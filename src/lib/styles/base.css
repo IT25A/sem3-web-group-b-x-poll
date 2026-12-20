@@ -8,7 +8,9 @@
 	color: var(--color-foreground-primary);
 	/* native Checkboxen, Radios, Range-Slider, Progress */
 	accent-color: var(--color-background-accent);
-	font-family: 'Open Sans', sans-serif;
+	/* self-hosted via @fontsource-variable/open-sans (imported in +layout.svelte) */
+	font-family: 'Open Sans Variable', 'Open Sans', system-ui, sans-serif;
+	line-height: 1.5;
 }
 
 ::selection {
