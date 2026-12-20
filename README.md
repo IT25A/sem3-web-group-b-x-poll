@@ -1,54 +1,129 @@
-# sv
+# x-poll
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Live polls for lectures and workshops: moderators build polls with 13 question types, start a
+session, participants join with a short code, vote live, and the results are shown to everybody.
+Group project for the module "Webprogrammierung" (mono-repo: web app and API in one SvelteKit project).
 
-## Creating a project
+## Stack
 
-If you're seeing this, you've probably already done this step. Congrats!
+- SvelteKit 3 (Svelte 5 with runes, TypeScript), `adapter-node`
+- PostgreSQL via `pg` and plain SQL (migrations in `migrations/`, run with `npm run migrate`)
+- Better Auth with OIDC (stateless mode); the account is created on the first login
+- Valibot for validation, shared by browser and server (`src/lib/question-types.ts`)
+- Live updates with Server-Sent Events (`src/lib/server/live/`), live state in memory (one instance)
 
-```sh
-# create a new project
-npx sv create my-app
-```
-
-To recreate this project with the same configuration:
-
-```sh
-# recreate this project
-npx sv@1.1.1 create --template minimal --types ts --add prettier ai-tools="ide:vscode,claude-code+delivery:plugin+tools:svelte-code-writer,svelte-core-bestpractices,svelte-file-editor,mcp+mcpSetup:remote" sveltekit-adapter="adapter:node" --install npm .
-```
-
-## Adding features
-
-Add features to your project with `sv add`:
+## Getting started
 
 ```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
+cp .env.example .env     # DATABASE_URL, OIDC settings
+docker compose up -d     # PostgreSQL
+npm install
+npm run migrate
 npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
 ```
 
-## Building
+| Script                  | Purpose                                |
+| ----------------------- | -------------------------------------- |
+| `npm run check`         | type and Svelte checks                 |
+| `npm run lint`          | Prettier check                         |
+| `npm test`              | unit tests (Node test runner)          |
+| `npm run test:coverage` | unit tests with a line coverage report |
+| `npm run build`         | production build                       |
 
-To create a production version of your app:
+## Architecture
 
-```sh
-npm run build
+SvelteKit renders the first page on the server (SSR). After that the browser takes over
+(hydration) and the app behaves as a single page application: links are handled by the client
+side router, and no full page load happens when moving between pages.
+
+Where data goes through which channel:
+
+1. **Page data on navigation** is loaded in `load` functions.
+2. **The live flow** (login, joining, voting, moderating, starting a session) uses form actions
+   and page routes, because it is tied to the page and to Server-Sent Events.
+3. **Managing data** (create, change, delete and query polls and sessions) is done by the browser
+   with `fetch` against the REST API under `/api`. It uses HTTP verbs and status codes and
+   answers JSON.
+
+### Pages
+
+| Route                     | Purpose                                     |
+| ------------------------- | ------------------------------------------- |
+| `/`                       | start page, join with a code                |
+| `/login`                  | sign in with OIDC                           |
+| `/dashboard`              | polls and sessions of the user              |
+| `/polls/new`              | create a poll                               |
+| `/polls/[id]/edit`        | poll editor (all question types, solutions) |
+| `/polls/archive`          | archived polls, restore                     |
+| `/sessions`               | all sessions with filters and pages         |
+| `/sessions/[id]/moderate` | moderator view of a running session         |
+| `/sessions/[id]/present`  | presentation view (code, QR code, results)  |
+| `/sessions/[id]/results`  | results of a session                        |
+| `/s/[code]`               | participant view (vote, results, solution)  |
+
+Development and prototype pages: `/seed-polls`, `/colors`, `/create-poll`, `/poll/*`,
+`/oidc-example`.
+
+### REST API
+
+All endpoints need a login (`401` otherwise) and answer errors as
+`{ "error": { "code", "message", "issues"? } }`. Lists are paged with `page` and `limit`
+(default 20, at most 100) and answer `{ items, total, page, limit }`.
+
+| Method and path                   | Purpose                                          | Success | Used by                                     |
+| --------------------------------- | ------------------------------------------------ | ------- | ------------------------------------------- |
+| `GET /api/polls`                  | list polls (`q`, `role`, `archived`, paging)     | 200     | `/sessions` (poll filter), `/polls/archive` |
+| `POST /api/polls`                 | create a poll                                    | 201     | `/polls/new`                                |
+| `GET /api/polls/[id]`             | read a poll with questions                       | 200     | editor ("reload")                           |
+| `PUT /api/polls/[id]`             | save the whole poll                              | 200     | editor ("save")                             |
+| `PATCH /api/polls/[id]`           | archive or restore (`{ archived }`)              | 200     | editor, `/polls/archive`                    |
+| `DELETE /api/polls/[id]`          | delete a poll (owner, no sessions)               | 204     | editor                                      |
+| `POST /api/polls/[id]/duplicates` | copy a poll                                      | 201     | editor                                      |
+| `GET /api/sessions`               | list sessions (`status`, `poll_id`, `q`, paging) | 200     | `/sessions`                                 |
+| `PATCH /api/sessions/[id]`        | end a session (`{ ended: true }`)                | 200     | `/sessions`                                 |
+
+Status codes: `400` bad request, `401` not signed in, `403` no permission, `404` not found
+(also when the user has no access), `409` conflict, `422` validation failed.
+
+- **Roles:** `owner`, `editor` and `viewer` per poll. Only owners may delete, viewers cannot change.
+- **Optimistic locking:** `PUT` carries `expected_updated_at`; a poll saved by somebody else
+  meanwhile answers `409` (`conflict`).
+- **Locked polls:** once a poll has sessions, only texts, correct options and solutions can
+  change; changing the structure answers `409` (`locked`).
+
+`/health` is a status check for the hosting platform (database reachable) and not part of the API.
+
+### Authentication
+
+Login goes through an OIDC identity provider (Better Auth, stateless mode, routes under
+`/api/auth`). A user is created in the database on the first login, so there is no separate
+registration. `hooks.server.ts` puts the user into `event.locals`; protected pages redirect to
+the login, API routes answer `401`.
+
+### Browser storage
+
+- **Unsaved editor draft:** `localStorage` key `x-poll:draft:<pollId>` (`src/lib/editor-storage.ts`).
+  Written shortly after each change, removed after saving; on the next visit the editor offers
+  to restore or discard it.
+- **Color theme:** `localStorage` key `x-poll:theme` with `light`, `dark` (no entry means "system");
+  applied before the first paint by a small script in `src/app.html` (`src/lib/theme.ts`).
+
+## Code layout
+
+```
+migrations/                 SQL migrations
+src/lib/                    code for browser and server (validation, editor draft, API client, theme)
+src/lib/components/         Svelte components (editor, preview, results, theme toggle)
+src/lib/server/             server only: database queries, live state, auth, API helpers
+src/routes/                 pages, form actions and the REST API (src/routes/api)
 ```
 
-You can preview the production build with `npm run preview`.
+## Tests
+
+`npm test` runs the unit tests of the pure logic (validation of questions and answers, editor
+draft, draft storage, theme). `npm run test:coverage` prints the line coverage.
+
+## Code style
+
+Prettier (tabs, single quotes, no trailing commas, line width 100). Public functions have doc
+comments; code and comments are English, the user interface is German.

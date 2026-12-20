@@ -13,7 +13,7 @@ export function requireAdmin(event: RequestEvent) {
 	return user;
 }
 
-/** Sends logged-out users to the login page and back afterwards; returns the logged-in user. */
+/** Returns the signed-in user or redirects to the login page. */
 export function requireLogin(event: RequestEvent) {
 	if (!event.locals.user) {
 		const target = event.url.pathname + event.url.search;

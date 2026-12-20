@@ -22,6 +22,7 @@ export const pool =
 /** A pool or a single checked-out client (e.g. inside a transaction). */
 export type Db = pg.Pool | pg.PoolClient;
 
+/** Runs a SQL statement and returns all rows. */
 export async function query<T extends pg.QueryResultRow>(
 	sql: string,
 	params: unknown[] = [],
@@ -31,6 +32,7 @@ export async function query<T extends pg.QueryResultRow>(
 	return result.rows;
 }
 
+/** Runs a SQL statement and returns the first row, or `null`. */
 export async function queryOne<T extends pg.QueryResultRow>(
 	sql: string,
 	params: unknown[] = [],

@@ -10,6 +10,7 @@
 import { query, queryOne, transaction, type Db } from '../index.ts';
 import {
 	ValidationError,
+	parseConfig,
 	validatePoll,
 	validateQuestions,
 	type Issue,
@@ -17,8 +18,10 @@ import {
 	type QuestionInput,
 	type ValidQuestion
 } from '../../../question-types.ts';
+import { escapeLike, paging } from './paging.ts';
 import type {
 	MemberRole,
+	Page,
 	PollListItem,
 	PollMember,
 	PollRole,
@@ -39,6 +42,14 @@ export class PollLockedError extends Error {
 	constructor(pollId: number) {
 		super(`Poll ${pollId} already has sessions`);
 		this.name = 'PollLockedError';
+	}
+}
+
+/** Someone else saved the poll after the editor loaded it. */
+export class PollConflictError extends Error {
+	constructor(pollId: number) {
+		super(`Poll ${pollId} was changed by someone else`);
+		this.name = 'PollConflictError';
 	}
 }
 
@@ -124,6 +135,51 @@ export function listPollsWithQuestionsForUser(userId: number) {
 		 ORDER BY p.updated_at DESC, p.id DESC`,
 		[userId]
 	);
+}
+
+/** Filters and page of `searchPollsForUser`. */
+export interface PollSearch {
+	/** the title contains this text (case does not matter) */
+	q?: string;
+	role?: PollRole;
+	/** `true` lists the archived polls instead of the active ones */
+	archived?: boolean;
+	page?: number;
+	limit?: number;
+}
+
+/**
+ * The polls of a user with filters and pagination (newest change first). Like `listPollsForUser`,
+ * but with the total number of matches.
+ */
+export async function searchPollsForUser(
+	userId: number,
+	search: PollSearch = {}
+): Promise<Page<PollListItem>> {
+	const { page, limit, offset } = paging(search);
+	const params: unknown[] = [userId, search.archived ?? false];
+	const where = [`(p.owner_id = $1 OR m.user_id IS NOT NULL)`, `(p.archived_at IS NOT NULL) = $2`];
+	if (search.q?.trim()) {
+		params.push(`%${escapeLike(search.q.trim())}%`);
+		where.push(`p.title ILIKE $${params.length}`);
+	}
+	if (search.role) {
+		params.push(search.role);
+		where.push(`${ROLE_EXPRESSION} = $${params.length}`);
+	}
+	const from = `FROM polls p ${MEMBER_JOIN} WHERE ${where.join(' AND ')}`;
+
+	const count = await queryOne<{ count: number }>(`SELECT count(*)::int AS count ${from}`, params);
+	const items = await query<PollListItem>(
+		`SELECT ${POLL_COLUMNS},
+		        ${ROLE_EXPRESSION} AS role,
+		        (SELECT count(*)::int FROM questions q WHERE q.poll_id = p.id) AS question_count
+		 ${from}
+		 ORDER BY p.updated_at DESC, p.id DESC
+		 LIMIT ${limit} OFFSET ${offset}`,
+		params
+	);
+	return { items, page, limit, total: count?.count ?? 0 };
 }
 
 /**
@@ -289,96 +345,211 @@ export interface PollContentPatch {
  * Works for locked polls too. The result is validated as a whole (the number in an issue path
  * is the position of the question in the poll).
  */
-export async function updatePollContent(
+export function updatePollContent(
 	pollId: number,
 	patch: PollContentPatch
 ): Promise<PollWithQuestions> {
 	return transaction(async (client) => {
 		await lockPoll(client, pollId);
-		const existing = (await getPollWithQuestions(pollId, { withSolutions: true }, client))!;
-		const issues: Issue[] = [];
+		return applyContentPatch(client, pollId, patch);
+	});
+}
 
-		// unknown ids
-		const patches = new Map<number, NonNullable<PollContentPatch['questions']>[number]>();
-		(patch.questions ?? []).forEach((questionPatch, i) => {
-			const question = existing.questions.find((q) => q.id === questionPatch.id);
-			if (!question) {
-				issues.push({ path: `questions.${i}.id`, message: 'Unknown question' });
-				return;
+/** The body of `updatePollContent`; the poll must already be locked (`FOR UPDATE`) by the caller. */
+async function applyContentPatch(
+	client: Db,
+	pollId: number,
+	patch: PollContentPatch
+): Promise<PollWithQuestions> {
+	const existing = (await getPollWithQuestions(pollId, { withSolutions: true }, client))!;
+	const issues: Issue[] = [];
+
+	// unknown ids
+	const patches = new Map<number, NonNullable<PollContentPatch['questions']>[number]>();
+	(patch.questions ?? []).forEach((questionPatch, i) => {
+		const question = existing.questions.find((q) => q.id === questionPatch.id);
+		if (!question) {
+			issues.push({ path: `questions.${i}.id`, message: 'Unknown question' });
+			return;
+		}
+		patches.set(question.id, questionPatch);
+		(questionPatch.options ?? []).forEach((optionPatch, j) => {
+			if (!question.options.some((option) => option.id === optionPatch.id)) {
+				issues.push({ path: `questions.${i}.options.${j}.id`, message: 'Unknown option' });
 			}
-			patches.set(question.id, questionPatch);
-			(questionPatch.options ?? []).forEach((optionPatch, j) => {
-				if (!question.options.some((option) => option.id === optionPatch.id)) {
-					issues.push({ path: `questions.${i}.options.${j}.id`, message: 'Unknown option' });
-				}
-			});
 		});
+	});
 
-		// current values with the patch applied, validated like a new poll
-		const head = validatePoll({
-			title: patch.title ?? existing.title,
-			description: patch.description === undefined ? existing.description : patch.description
-		});
-		if (!head.ok) issues.push(...head.issues);
+	// current values with the patch applied, validated like a new poll
+	const head = validatePoll({
+		title: patch.title ?? existing.title,
+		description: patch.description === undefined ? existing.description : patch.description
+	});
+	if (!head.ok) issues.push(...head.issues);
 
-		const merged: QuestionInput[] = existing.questions.map((question) => {
-			const questionPatch = patches.get(question.id);
-			return {
-				id: question.id,
-				type: question.type,
-				question_text: questionPatch?.question_text ?? question.question_text,
-				description:
-					questionPatch?.description === undefined
-						? question.description
-						: questionPatch.description,
-				config: question.config,
-				solution:
-					questionPatch?.solution === undefined ? question.solution : questionPatch.solution,
-				options: question.options.map((option) => {
-					const optionPatch = questionPatch?.options?.find((entry) => entry.id === option.id);
-					return {
-						id: option.id,
-						label: optionPatch?.label ?? option.label,
-						is_correct: optionPatch?.is_correct ?? option.is_correct
-					};
-				})
-			};
-		});
-		const questions = validateQuestions(merged);
-		if (!questions.ok) issues.push(...questions.issues);
+	const merged: QuestionInput[] = existing.questions.map((question) => {
+		const questionPatch = patches.get(question.id);
+		return {
+			id: question.id,
+			type: question.type,
+			question_text: questionPatch?.question_text ?? question.question_text,
+			description:
+				questionPatch?.description === undefined ? question.description : questionPatch.description,
+			config: question.config,
+			solution: questionPatch?.solution === undefined ? question.solution : questionPatch.solution,
+			options: question.options.map((option) => {
+				const optionPatch = questionPatch?.options?.find((entry) => entry.id === option.id);
+				return {
+					id: option.id,
+					label: optionPatch?.label ?? option.label,
+					is_correct: optionPatch?.is_correct ?? option.is_correct
+				};
+			})
+		};
+	});
+	const questions = validateQuestions(merged);
+	if (!questions.ok) issues.push(...questions.issues);
 
-		if (issues.length > 0 || !head.ok || !questions.ok) throw new ValidationError(issues);
+	if (issues.length > 0 || !head.ok || !questions.ok) throw new ValidationError(issues);
+
+	await query(
+		`UPDATE polls SET title = $2, description = $3, updated_at = now() WHERE id = $1`,
+		[pollId, head.value.title, head.value.description],
+		client
+	);
+	for (const [index, question] of questions.value.entries()) {
+		const current = existing.questions[index];
+		await query(
+			`UPDATE questions
+			 SET question_text = $2, description = $3, solution = $4::jsonb
+			 WHERE id = $1 AND poll_id = $5`,
+			[
+				current.id,
+				question.question_text,
+				question.description,
+				question.solution ? JSON.stringify(question.solution) : null,
+				pollId
+			],
+			client
+		);
+		for (const [optionIndex, option] of question.options.entries()) {
+			await query(
+				`UPDATE question_options SET label = $2, is_correct = $3
+				 WHERE id = $1 AND question_id = $4`,
+				[current.options[optionIndex].id, option.label, option.is_correct, current.id],
+				client
+			);
+		}
+	}
+
+	return (await getPollWithQuestions(pollId, { withSolutions: true }, client))!;
+}
+
+/** JSON with sorted keys, to compare two configs (`jsonb` does not keep the key order). */
+function stableJson(value: unknown): string {
+	if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+	if (value !== null && typeof value === 'object') {
+		const entries = Object.entries(value as Record<string, unknown>)
+			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+			.map(([key, entry]) => `${JSON.stringify(key)}:${stableJson(entry)}`);
+		return `{${entries.join(',')}}`;
+	}
+	return JSON.stringify(value);
+}
+
+/**
+ * Turns the full state sent by the editor into a content patch for a poll that already has
+ * sessions. Everything that is not content (order, types, config, number and ids of questions
+ * and options) must be unchanged, otherwise a `PollLockedError` is thrown.
+ */
+function toContentPatch(existing: PollWithQuestions, input: PollInput): PollContentPatch {
+	const questions = input.questions ?? [];
+	const locked = () => new PollLockedError(existing.id);
+	if (questions.length !== existing.questions.length) throw locked();
+
+	const issues: Issue[] = [];
+	const patches = questions.map((question, index) => {
+		const current = existing.questions[index];
+		const options = question.options ?? [];
+		if (
+			question.id !== current.id ||
+			question.type !== current.type ||
+			options.length !== current.options.length ||
+			options.some((option, i) => option.id !== current.options[i].id)
+		) {
+			throw locked();
+		}
+
+		const config = parseConfig(current.type, question.config);
+		if (!config.ok) {
+			issues.push(
+				...config.issues.map((issue) => ({ ...issue, path: `questions.${index}.${issue.path}` }))
+			);
+		} else if (stableJson(config.value) !== stableJson(current.config)) {
+			throw locked();
+		}
+
+		return {
+			id: current.id,
+			question_text: question.question_text,
+			description: question.description ?? null,
+			solution: question.solution ?? null,
+			options: options.map((option, i) => ({
+				id: current.options[i].id,
+				label: option.label,
+				is_correct: option.is_correct ?? false
+			}))
+		};
+	});
+	if (issues.length > 0) throw new ValidationError(issues);
+
+	return { title: input.title, description: input.description ?? null, questions: patches };
+}
+
+/**
+ * Saves everything the editor shows (title, description, all questions) in one go.
+ *
+ * - Without sessions the questions are replaced completely (their ids change).
+ * - With sessions only the content may change (see `updatePollContent`); the structure sent
+ *   by the editor must match the stored one, otherwise a `PollLockedError` is thrown.
+ *
+ * `expectedUpdatedAt` is the `updated_at` the editor loaded. If the poll was saved by someone
+ * else since then, a `PollConflictError` is thrown. Invalid input throws a `ValidationError`.
+ */
+export function savePoll(
+	pollId: number,
+	input: PollInput,
+	options: { expectedUpdatedAt?: string } = {}
+): Promise<PollWithQuestions> {
+	return transaction(async (client) => {
+		// a difference below 2 ms is rounding (JS dates have milliseconds, the database more)
+		const row = await queryOne<{ unchanged: boolean }>(
+			`SELECT ($2::timestamptz IS NULL
+			         OR abs(extract(epoch FROM updated_at) - extract(epoch FROM $2::timestamptz)) < 0.002)
+			        AS unchanged
+			 FROM polls WHERE id = $1 FOR UPDATE`,
+			[pollId, options.expectedUpdatedAt ?? null],
+			client
+		);
+		if (!row) throw new PollNotFoundError(pollId);
+		if (!row.unchanged) throw new PollConflictError(pollId);
+
+		if (await isPollLocked(pollId, client)) {
+			const existing = (await getPollWithQuestions(pollId, { withSolutions: true }, client))!;
+			return applyContentPatch(client, pollId, toContentPatch(existing, input));
+		}
+
+		const result = validatePoll(input);
+		if (!result.ok) throw new ValidationError(result.issues);
+		const poll = result.value;
 
 		await query(
 			`UPDATE polls SET title = $2, description = $3, updated_at = now() WHERE id = $1`,
-			[pollId, head.value.title, head.value.description],
+			[pollId, poll.title, poll.description],
 			client
 		);
-		for (const [index, question] of questions.value.entries()) {
-			const current = existing.questions[index];
-			await query(
-				`UPDATE questions
-				 SET question_text = $2, description = $3, solution = $4::jsonb
-				 WHERE id = $1 AND poll_id = $5`,
-				[
-					current.id,
-					question.question_text,
-					question.description,
-					question.solution ? JSON.stringify(question.solution) : null,
-					pollId
-				],
-				client
-			);
-			for (const [optionIndex, option] of question.options.entries()) {
-				await query(
-					`UPDATE question_options SET label = $2, is_correct = $3
-					 WHERE id = $1 AND question_id = $4`,
-					[current.options[optionIndex].id, option.label, option.is_correct, current.id],
-					client
-				);
-			}
-		}
-
+		await query(`DELETE FROM questions WHERE poll_id = $1`, [pollId], client);
+		await insertQuestions(client, pollId, poll.questions);
 		return (await getPollWithQuestions(pollId, { withSolutions: true }, client))!;
 	});
 }
@@ -424,6 +595,7 @@ export async function archivePoll(pollId: number): Promise<boolean> {
 	return rows.length > 0;
 }
 
+/** Takes a poll out of the archive; `false` if it was not archived. */
 export async function restorePoll(pollId: number): Promise<boolean> {
 	const rows = await query(
 		`UPDATE polls SET archived_at = NULL, updated_at = now()
@@ -456,6 +628,7 @@ export function deletePoll(pollId: number): Promise<boolean> {
 // Members
 // ---------------------------------------------------------------------------
 
+/** Lists the members of a poll with their roles. */
 export function listPollMembers(pollId: number) {
 	return query<PollMember>(
 		`SELECT m.poll_id, m.user_id, m.role, u.name, u.username, u.email
@@ -487,6 +660,7 @@ export async function addPollMember(
 	return rows.length > 0;
 }
 
+/** Changes the role of an existing member; `false` if the user is no member. */
 export async function setPollMemberRole(
 	pollId: number,
 	userId: number,
@@ -499,6 +673,7 @@ export async function setPollMemberRole(
 	return rows.length > 0;
 }
 
+/** Removes a member from a poll. */
 export async function removePollMember(pollId: number, userId: number): Promise<boolean> {
 	const rows = await query(
 		`DELETE FROM poll_members WHERE poll_id = $1 AND user_id = $2 RETURNING poll_id`,

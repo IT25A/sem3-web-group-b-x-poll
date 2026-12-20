@@ -1,13 +1,24 @@
 <script lang="ts">
-	const { data } = $props();
+	import PollEditor from '#lib/components/editor/PollEditor.svelte';
 
-	const poll = $derived(data.poll);
+	const { data } = $props();
 </script>
 
-{#if poll}
-	<main>
-		<h1>Editor ({poll.title})</h1>
-	</main>
-{:else}
-	<p>No poll with this ID found.</p>
-{/if}
+<svelte:head>
+	<title>Editor: {data.poll.title}</title>
+</svelte:head>
+
+<main>
+	<!-- a new editor for every poll, so a draft is never carried over to another poll -->
+	{#key data.poll.id}
+		<PollEditor poll={data.poll} role={data.role} locked={data.locked} />
+	{/key}
+</main>
+
+<style>
+	main {
+		max-width: 48rem;
+		margin: 2rem auto;
+		padding: 0 1rem;
+	}
+</style>

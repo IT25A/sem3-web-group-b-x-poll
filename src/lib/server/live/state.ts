@@ -32,6 +32,7 @@ export const VIEWS: readonly View[] = ['question', 'results', 'solution'];
 
 export interface Live {
 	sessionId: number;
+	pollId: number;
 	pollTitle: string;
 	expiresAt: number;
 	/** As participants see them (no solutions) */
@@ -58,6 +59,7 @@ async function load(session: SessionWithPoll): Promise<Live> {
 
 	const live: Live = {
 		sessionId: session.id,
+		pollId: session.poll_id,
 		pollTitle: session.poll_title,
 		expiresAt: session.expires_at.getTime(),
 		questions: pub.questions,
@@ -67,6 +69,27 @@ async function load(session: SessionWithPoll): Promise<Live> {
 	};
 	lives.set(session.id, live);
 	return live;
+}
+
+/**
+ * Reloads texts and solutions of the running sessions of a poll after it was saved. The structure
+ * of a poll with sessions cannot change, so the current question and the views stay valid.
+ */
+export async function refreshLivesOfPoll(pollId: number): Promise<void> {
+	for (const live of [...lives.values()]) {
+		if (live.pollId !== pollId) continue;
+		const [pub, solved] = await Promise.all([
+			getPollWithQuestions(pollId),
+			getPollWithQuestions(pollId, { withSolutions: true })
+		]);
+		if (!pub || !solved || pub.questions.length === 0) continue;
+
+		live.pollTitle = pub.title;
+		live.questions = pub.questions;
+		live.solved = solved.questions;
+		live.index = Math.min(live.index, pub.questions.length - 1);
+		publish(live.sessionId, 'question'); // the pages reload and show the new texts
+	}
 }
 
 /** The live state of a session, loaded on first use. */
@@ -90,10 +113,12 @@ export async function getLive(session: SessionWithPoll): Promise<Live> {
 // What the pages show
 // ---------------------------------------------------------------------------
 
+/** The question of the live session that is currently shown. */
 export function currentQuestion(live: Live): PublicQuestionWithOptions {
 	return live.questions[live.index];
 }
 
+/** Position of the current question and the number of questions. */
 export function getProgress(live: Live) {
 	return { index: live.index, total: live.questions.length };
 }
@@ -201,6 +226,7 @@ export async function castVote(
 // Moderator actions
 // ---------------------------------------------------------------------------
 
+/** Shows the question at the index (limited to the existing questions) and informs the clients. */
 export function goToQuestion(live: Live, index: number): void {
 	const clamped = Math.min(Math.max(index, 0), live.questions.length - 1);
 	if (clamped === live.index) return;
@@ -229,6 +255,7 @@ export async function resetSession(live: Live): Promise<void> {
 	publish(live.sessionId, 'question');
 }
 
+/** Ends the session in the database and removes its live state. */
 export async function endLive(live: Live): Promise<void> {
 	await endSession(live.sessionId);
 	live.expiresAt = Date.now();
