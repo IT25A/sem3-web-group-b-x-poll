@@ -6,7 +6,9 @@
  */
 import { randomInt } from 'node:crypto';
 import { query, queryOne } from '../index.ts';
+import { escapeLike, paging } from './paging.ts';
 import type {
+	Page,
 	PollSession,
 	SessionAccess,
 	SessionListItem,
@@ -121,6 +123,53 @@ export function listSessionsForUser(userId: number, options: { active?: boolean 
 		 ORDER BY s.created_at DESC, s.id DESC`,
 		[userId]
 	);
+}
+
+/** Filters and page of `searchSessionsForUser`. */
+export interface SessionSearch {
+	/** `running`: the join code still works, `ended`: it does not */
+	status?: 'running' | 'ended';
+	pollId?: number;
+	/** the title of the poll contains this text (case does not matter) */
+	q?: string;
+	page?: number;
+	limit?: number;
+}
+
+/**
+ * Like `listSessionsForUser` (the sessions a user may see results of, newest first), but with
+ * filters and pagination and the total number of matches.
+ */
+export async function searchSessionsForUser(
+	userId: number,
+	search: SessionSearch = {}
+): Promise<Page<SessionListItem>> {
+	const { page, limit, offset } = paging(search);
+	const params: unknown[] = [userId];
+	const where = [`(${IS_MODERATOR} OR ${HAS_POLL_ACCESS})`];
+	if (search.status === 'running') where.push(`s.expires_at > now()`);
+	if (search.status === 'ended') where.push(`s.expires_at <= now()`);
+	if (search.pollId !== undefined) {
+		params.push(search.pollId);
+		where.push(`s.poll_id = $${params.length}`);
+	}
+	if (search.q?.trim()) {
+		params.push(`%${escapeLike(search.q.trim())}%`);
+		where.push(`p.title ILIKE $${params.length}`);
+	}
+	const from = `FROM poll_sessions s JOIN polls p ON p.id = s.poll_id WHERE ${where.join(' AND ')}`;
+
+	const count = await queryOne<{ count: number }>(`SELECT count(*)::int AS count ${from}`, params);
+	const items = await query<SessionListItem>(
+		`SELECT ${SESSION_COLUMNS}, p.title AS poll_title,
+		        (SELECT count(DISTINCT a.voter_key)::int FROM answers a WHERE a.session_id = s.id) AS participants,
+		        ${IS_MODERATOR} AS is_moderator
+		 ${from}
+		 ORDER BY s.created_at DESC, s.id DESC
+		 LIMIT ${limit} OFFSET ${offset}`,
+		params
+	);
+	return { items, page, limit, total: count?.count ?? 0 };
 }
 
 /** What a user may do in a session, or null if the session does not exist. */
