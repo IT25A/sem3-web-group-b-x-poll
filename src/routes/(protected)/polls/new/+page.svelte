@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { callApi } from '#lib/api-client.ts';
+	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 
 	let title = $state('');
 	let description = $state('');
@@ -22,6 +23,7 @@
 </script>
 
 <main>
+	<ThemeToggle />
 	<form
 		onsubmit={(event) => {
 			event.preventDefault();
@@ -29,8 +31,19 @@
 		}}
 	>
 		<h1>Neue Umfrage</h1>
-		<input type="text" bind:value={title} placeholder="Titel" aria-label="Titel" maxlength="200" required />
-		<textarea bind:value={description} placeholder="Beschreibung (optional)" aria-label="Beschreibung" maxlength="2000"></textarea>
+		<input
+			type="text"
+			bind:value={title}
+			placeholder="Titel"
+			aria-label="Titel"
+			maxlength="200"
+			required
+		/>
+		<textarea
+			bind:value={description}
+			placeholder="Beschreibung (optional)"
+			aria-label="Beschreibung"
+			maxlength="2000"></textarea>
 		<button type="submit" disabled={busy}>Umfrage erstellen</button>
 		{#if error}
 			<p role="alert" class="error">{error}</p>

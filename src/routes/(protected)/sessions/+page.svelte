@@ -5,6 +5,7 @@
 	 * filled from `GET /api/polls`.
 	 */
 	import { onMount } from 'svelte';
+	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import { page as route } from '$app/state';
 	import { callApi } from '#lib/api-client.ts';
 	import type { Page } from '#lib/server/db/types.ts';
@@ -85,7 +86,10 @@
 		});
 
 	onMount(async () => {
-		const response = await callApi<Page<{ id: number; title: string }>>('GET', '/api/polls?limit=100');
+		const response = await callApi<Page<{ id: number; title: string }>>(
+			'GET',
+			'/api/polls?limit=100'
+		);
 		if (response.ok) polls = response.data.items;
 		await load();
 	});
@@ -98,6 +102,7 @@
 <main>
 	<p><a href="/dashboard">← Zurück zum Dashboard</a></p>
 	<h1>Sessions</h1>
+	<ThemeToggle />
 
 	<form
 		class="filters"
@@ -171,7 +176,11 @@
 		</table>
 
 		<nav class="pages" aria-label="Seiten">
-			<button type="button" disabled={pageNumber <= 1 || loading} onclick={() => goToPage(pageNumber - 1)}>
+			<button
+				type="button"
+				disabled={pageNumber <= 1 || loading}
+				onclick={() => goToPage(pageNumber - 1)}
+			>
 				← Zurück
 			</button>
 			<span>Seite {pageNumber} von {pageCount}</span>

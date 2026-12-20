@@ -4,6 +4,7 @@
 	 * (`PATCH /api/polls/[id]`).
 	 */
 	import { onMount } from 'svelte';
+	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import { callApi } from '#lib/api-client.ts';
 	import type { Page } from '#lib/server/db/types.ts';
 
@@ -55,6 +56,7 @@
 <main>
 	<p><a href="/dashboard">← Zurück zum Dashboard</a></p>
 	<h1>Archivierte Umfragen</h1>
+	<ThemeToggle />
 
 	{#if error}
 		<p role="alert" class="error">{error}</p>
