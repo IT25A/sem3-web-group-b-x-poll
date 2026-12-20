@@ -42,7 +42,7 @@
 </script>
 
 <svelte:head>
-	<title>x-poll · Live polls for lectures and events</title>
+	<title>x-poll - Live polls for lectures and events</title>
 	<meta
 		name="description"
 		content="Create live polls, let your audience vote from their phones and show the results in real time."

@@ -1,6 +1,5 @@
 <script lang="ts">
-	import LiveShell from '#lib/components/LiveShell.svelte';
-	import LogoutButton from '#lib/components/LogoutButton.svelte';
+	import AppShell from '#lib/components/AppShell.svelte';
 	import Preview from '#lib/components/Preview.svelte';
 	import type { PollRole, PollWithQuestionsListItem } from '#lib/server/db/types.ts';
 
@@ -35,17 +34,11 @@
 </script>
 
 <svelte:head>
-	<title>Dashboard · x-poll</title>
+	<title>Dashboard - x-poll</title>
 </svelte:head>
 
-<LiveShell view="Dashboard" homeHref="/">
-	{#snippet meta()}
-		{#if data.isAdmin}<a class="admin-link" href="/admin/users">Admin</a>{/if}
-		<span class="user">{data.user.name}</span>
-		<LogoutButton label="Log out" class="logout-btn" />
-	{/snippet}
-
-	<main class="dashboard">
+<AppShell view="Dashboard">
+	<div class="dashboard">
 		{#if data.runningSessions.length > 0}
 			<section aria-labelledby="running-title">
 				<h2 id="running-title" class="section-title">Running sessions</h2>
@@ -121,7 +114,7 @@
 						<li>
 							<strong class="past-title">{session.poll_title}</strong>
 							<span class="past-meta">
-								{formatDate(session.created_at)} · {participantCount(session.participants)}
+								{formatDate(session.created_at)} - {participantCount(session.participants)}
 							</span>
 							<a class="past-link" href="/sessions/{session.id}/results">Results →</a>
 						</li>
@@ -129,13 +122,13 @@
 				</ul>
 			</section>
 		{/if}
-	</main>
+	</div>
 
 	<dialog bind:this={previewDialog} closedby="any" aria-labelledby="preview-title">
 		{#if selectedPoll}
 			<header class="dialog-header">
 				<div>
-					<p class="eyebrow">Preview · {questionCount(selectedPoll.questions.length)}</p>
+					<p class="eyebrow">Preview - {questionCount(selectedPoll.questions.length)}</p>
 					<h2 id="preview-title">{selectedPoll.title}</h2>
 				</div>
 				<form method="dialog">
@@ -158,48 +151,11 @@
 			</div>
 		{/if}
 	</dialog>
-</LiveShell>
+</AppShell>
 
 <style>
-	/* ---------- bar ---------- */
-	.admin-link {
-		color: var(--color-foreground-primary);
-		font-weight: 600;
-		text-decoration: none;
-	}
-
-	.admin-link:hover {
-		color: var(--color-foreground-accent);
-	}
-
-	.user {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	:global(.logout-btn) {
-		flex: none;
-		padding: var(--space-1) var(--space-3);
-		border: 1px solid var(--color-stroke-default);
-		background: none;
-		color: var(--color-foreground-primary);
-		font: inherit;
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	:global(.logout-btn:hover) {
-		background: var(--color-state-secondary-hover);
-	}
-
 	/* ---------- layout ---------- */
 	.dashboard {
-		box-sizing: border-box;
-		width: 100%;
-		max-width: 72rem;
-		margin: 0 auto;
-		padding: var(--space-6) var(--space-5) var(--space-8);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-8);
@@ -245,41 +201,6 @@
 		margin: 0;
 		padding: 0;
 		list-style: none;
-	}
-
-	/* ---------- buttons ---------- */
-	.button {
-		display: inline-block;
-		padding: var(--space-2) var(--space-4);
-		border: 1px solid var(--color-stroke-default);
-		border-radius: var(--radius-md);
-		background: var(--color-background-primary);
-		color: var(--color-foreground-primary);
-		font: inherit;
-		font-weight: 600;
-		text-decoration: none;
-		white-space: nowrap;
-		cursor: pointer;
-		transition: background-color 0.15s;
-	}
-
-	.button:hover {
-		background: var(--color-state-secondary-hover);
-	}
-
-	.button.primary {
-		border-color: transparent;
-		background: var(--color-background-accent);
-		color: var(--color-foreground-on-accent);
-	}
-
-	.button.primary:hover {
-		background: var(--color-state-accent-hover);
-	}
-
-	.button:disabled {
-		cursor: not-allowed;
-		opacity: 0.5;
 	}
 
 	/* ---------- running sessions ---------- */

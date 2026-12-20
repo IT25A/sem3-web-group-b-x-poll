@@ -5,6 +5,10 @@
 	let { data }: { data: PageData } = $props();
 </script>
 
+<svelte:head>
+	<title>OIDC example - Protected - x-poll</title>
+</svelte:head>
+
 <nav>
 	<a href="/oidc-example">Back to OIDC Example</a>
 </nav>

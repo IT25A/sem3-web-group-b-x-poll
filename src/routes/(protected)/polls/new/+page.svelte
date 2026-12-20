@@ -1,14 +1,14 @@
 <script lang="ts">
+	/** Creates a poll with title and description (`POST /api/polls`) and opens it in the editor. */
 	import { goto } from '$app/navigation';
 	import { callApi } from '#lib/api-client.ts';
-	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+	import AppShell from '#lib/components/AppShell.svelte';
 
 	let title = $state('');
 	let description = $state('');
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 
-	/** Creates the poll (`POST /api/polls`) and opens it in the editor. */
 	async function create() {
 		busy = true;
 		error = null;
@@ -22,50 +22,78 @@
 	}
 </script>
 
-<main>
-	<ThemeToggle />
+<svelte:head>
+	<title>New poll - x-poll</title>
+</svelte:head>
+
+<AppShell view="New poll" width="narrow">
 	<form
+		class="card new"
 		onsubmit={(event) => {
 			event.preventDefault();
 			create();
 		}}
 	>
-		<h1>Neue Umfrage</h1>
-		<input
-			type="text"
-			bind:value={title}
-			placeholder="Titel"
-			aria-label="Titel"
-			maxlength="200"
-			required
-		/>
-		<textarea
-			bind:value={description}
-			placeholder="Beschreibung (optional)"
-			aria-label="Beschreibung"
-			maxlength="2000"></textarea>
-		<button type="submit" disabled={busy}>Umfrage erstellen</button>
+		<p class="eyebrow">New poll</p>
+		<h1>What do you want to ask?</h1>
+		<p class="lead">Give your poll a title. You add the questions in the next step.</p>
+
+		<label class="field">
+			Title
+			<input
+				type="text"
+				bind:value={title}
+				maxlength="200"
+				required
+				placeholder="e.g. Lecture 5 – Recap"
+			/>
+		</label>
+		<label class="field">
+			<span>Description <span class="optional">(optional)</span></span>
+			<textarea
+				bind:value={description}
+				rows="3"
+				maxlength="2000"
+				placeholder="What is this poll about?"></textarea>
+		</label>
+
 		{#if error}
-			<p role="alert" class="error">{error}</p>
+			<p class="message error" role="alert">{error}</p>
 		{/if}
+
+		<div class="actions">
+			<a class="button" href="/dashboard">Cancel</a>
+			<button class="button primary" type="submit" disabled={busy}>
+				{busy ? 'Creating…' : 'Create poll →'}
+			</button>
+		</div>
 	</form>
-</main>
+</AppShell>
 
 <style>
-	main {
+	.new {
 		display: flex;
 		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		min-height: 100vh;
+		gap: var(--space-4);
+		border-top: 4px solid var(--color-stroke-accent);
 	}
-	form {
+
+	.new h1 {
+		margin-top: calc(-1 * var(--space-3));
+	}
+
+	.new .lead {
+		margin-top: calc(-1 * var(--space-3));
+	}
+
+	.message {
+		margin: 0;
+	}
+
+	.actions {
 		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-		width: min(30rem, 100% - 2rem);
-	}
-	.error {
-		color: var(--color-foreground-attention);
+		justify-content: flex-end;
+		gap: var(--space-2);
+		padding-top: var(--space-2);
 	}
 </style>

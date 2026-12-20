@@ -58,7 +58,7 @@
 </script>
 
 <svelte:head>
-	<title>Polls · Admin · x-poll</title>
+	<title>Polls - Admin - x-poll</title>
 </svelte:head>
 
 <div class="list-head">

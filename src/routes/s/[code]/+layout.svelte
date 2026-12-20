@@ -9,6 +9,10 @@
 	const pollTitle = $derived<string | undefined>(page.data.pollTitle);
 </script>
 
+<svelte:head>
+	<title>{pollTitle ? `${pollTitle} - Vote - x-poll` : 'Vote - x-poll'}</title>
+</svelte:head>
+
 <!-- no home link: participants have no account and nothing else to go to -->
 <LiveShell>
 	{#snippet meta()}

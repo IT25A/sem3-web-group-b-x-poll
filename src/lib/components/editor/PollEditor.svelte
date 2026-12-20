@@ -9,7 +9,6 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { callApi } from '#lib/api-client.ts';
 	import Preview from '#lib/components/Preview.svelte';
-	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import {
 		copyQuestion,
 		issuesOfPoll,
@@ -117,7 +116,7 @@
 			dirty &&
 			!leaving &&
 			!willUnload &&
-			!confirm('Ungespeicherte Änderungen gehen verloren. Seite verlassen?')
+			!confirm('Unsaved changes will be lost. Leave the page?')
 		) {
 			cancel();
 		}
@@ -137,7 +136,10 @@
 	async function save() {
 		attempted = true;
 		if (clientIssues.length > 0) {
-			message = { ok: false, text: `Es gibt ${clientIssues.length} Fehler, bitte korrigieren.` };
+			message = {
+				ok: false,
+				text: `Please fix ${clientIssues.length === 1 ? '1 problem' : `${clientIssues.length} problems`} first.`
+			};
 			return;
 		}
 
@@ -151,12 +153,12 @@
 
 		if (result.ok) {
 			adopt(result.data);
-			message = { ok: true, text: 'Gespeichert.' };
+			message = { ok: true, text: 'Saved.' };
 		} else if (result.error.code === 'conflict') {
 			conflict = true;
 			message = {
 				ok: false,
-				text: 'Jemand anderes hat den Poll in der Zwischenzeit gespeichert. Lade den aktuellen Stand neu, deine Änderungen gehen dabei verloren.'
+				text: 'Someone else saved this poll in the meantime. Reload the current version; your changes will be lost.'
 			};
 		} else {
 			serverIssues = result.error.issues ?? [];
@@ -166,11 +168,11 @@
 
 	/** Throws away the draft and loads the saved poll (`GET /api/polls/[id]`). */
 	async function reload() {
-		if (dirty && !confirm('Deine ungespeicherten Änderungen gehen verloren. Neu laden?')) return;
+		if (dirty && !confirm('Your unsaved changes will be lost. Reload?')) return;
 		const result = await callApi<SavedPoll>('GET', `/api/polls/${poll.id}`);
 		if (result.ok) {
 			adopt(result.data);
-			message = { ok: true, text: 'Aktueller Stand geladen.' };
+			message = { ok: true, text: 'Current version loaded.' };
 		} else {
 			message = { ok: false, text: result.error.message };
 		}
@@ -189,11 +191,7 @@
 
 	/** Archives (`true`) or restores (`false`) the poll (`PATCH /api/polls/[id]`). */
 	async function setArchived(value: boolean) {
-		if (
-			value &&
-			dirty &&
-			!confirm('Deine ungespeicherten Änderungen gehen verloren. Archivieren?')
-		) {
+		if (value && dirty && !confirm('Your unsaved changes will be lost. Archive anyway?')) {
 			return;
 		}
 		const result = await callApi('PATCH', `/api/polls/${poll.id}`, { archived: value });
@@ -204,14 +202,13 @@
 			leaving = true;
 			await goto('/dashboard');
 		} else {
-			message = { ok: true, text: 'Poll wiederhergestellt.' };
+			message = { ok: true, text: 'Poll restored.' };
 		}
 	}
 
 	/** Deletes the poll for good (`DELETE /api/polls/[id]`), possible without sessions only. */
 	async function remove() {
-		if (!confirm('Diesen Poll endgültig löschen? Das kann nicht rückgängig gemacht werden.'))
-			return;
+		if (!confirm('Delete this poll for good? This cannot be undone.')) return;
 		const result = await callApi('DELETE', `/api/polls/${poll.id}`);
 		if (!result.ok) return fail(result.error.message);
 
@@ -226,63 +223,83 @@
 
 	function removeQuestion(index: number) {
 		const question = draft.questions[index];
-		if (question.question_text.trim() && !confirm(`Frage ${index + 1} wirklich löschen?`)) return;
+		if (question.question_text.trim() && !confirm(`Delete question ${index + 1}?`)) return;
 		draft.questions.splice(index, 1);
 	}
+
+	const formatStored = (date: string) =>
+		new Date(date).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+
+	const startHint = $derived(
+		archived
+			? 'Restore the poll to start a session.'
+			: savedQuestionCount === 0
+				? 'Add and save at least one question to start a session.'
+				: dirty
+					? 'Save your changes to start a session.'
+					: null
+	);
 </script>
 
 <svelte:window onbeforeunload={(event) => dirty && event.preventDefault()} />
 
-<p><a href="/dashboard">← Zurück zum Dashboard</a></p>
+<header class="head">
+	<a class="back" href="/dashboard">← All polls</a>
+	<div class="head-row">
+		<div class="head-title">
+			<p class="eyebrow">{canEdit ? 'Editor' : 'Preview'}{archived ? ' - Archived' : ''}</p>
+			<h1>{(canEdit ? draft.title : poll.title).trim() || 'Untitled poll'}</h1>
+		</div>
+		{#if canEdit}
+			<div class="head-actions">
+				<a class="button" href="/sessions?poll_id={poll.id}">Sessions</a>
+				<!-- a separate form: forms cannot be nested -->
+				<form method="POST" action="/polls/{poll.id}/start">
+					<button class="button primary" type="submit" disabled={startHint !== null}>
+						▶ Start session
+					</button>
+				</form>
+			</div>
+		{/if}
+	</div>
+	{#if canEdit && startHint}<p class="hint">{startHint}</p>{/if}
+</header>
 
 {#if !canEdit}
-	<h1>{poll.title}</h1>
-	<p>Du hast nur Leserechte für diesen Poll.</p>
-	{#if poll.description}<p>{poll.description}</p>{/if}
+	<p class="message">You can only view this poll.</p>
+	{#if poll.description}<p class="description">{poll.description}</p>{/if}
 	<Preview poll={{ ...poll, role }} />
 {:else}
-	<h1>Poll bearbeiten</h1>
-
-	<ThemeToggle />
-
 	{#if storedDraft}
-		<p class="notice" role="status">
-			Es gibt einen ungespeicherten Entwurf von {new Date(storedDraft.stored_at).toLocaleString(
-				'de-DE',
-				{ dateStyle: 'short', timeStyle: 'short' }
-			)}.
-			{#if storedDraft.base !== updatedAt}
-				Der Poll wurde seitdem geändert, Speichern überschreibt die neuere Version.
-			{/if}
-			<button type="button" onclick={restoreDraft}>Wiederherstellen</button>
-			<button type="button" onclick={discardDraft}>Verwerfen</button>
-		</p>
+		<div class="message banner" role="status">
+			<p>
+				There is an unsaved draft from {formatStored(storedDraft.stored_at)}.
+				{#if storedDraft.base !== updatedAt}
+					The poll was changed since then; saving the draft overwrites the newer version.
+				{/if}
+			</p>
+			<div class="banner-actions">
+				<button class="button small primary" type="button" onclick={restoreDraft}>Restore</button>
+				<button class="button small" type="button" onclick={discardDraft}>Discard</button>
+			</div>
+		</div>
 	{/if}
 
-	<nav class="links">
-		<a href="/sessions?poll_id={poll.id}">Sessions dieses Polls</a>
-		<a href="/polls/archive">Archivierte Umfragen</a>
-		<!-- a separate form: forms cannot be nested -->
-		<form method="POST" action="/polls/{poll.id}/start">
-			<button type="submit" disabled={dirty || savedQuestionCount === 0 || archived}>
-				Session starten
-			</button>
-		</form>
-		{#if dirty}<small>Zum Starten zuerst speichern.</small>{/if}
-	</nav>
-
 	{#if archived}
-		<p class="notice">
-			Dieser Poll ist archiviert: Er steht nicht im Dashboard und kann nicht gestartet werden.
-			<button type="button" onclick={() => setArchived(false)}>Wiederherstellen</button>
-		</p>
+		<div class="message banner">
+			<p>This poll is archived: it is not on the dashboard and cannot be started.</p>
+			<div class="banner-actions">
+				<button class="button small" type="button" onclick={() => setArchived(false)}>
+					Restore
+				</button>
+			</div>
+		</div>
 	{/if}
 
 	{#if locked}
-		<p class="notice">
-			Dieser Poll wurde schon in einer Session verwendet. Typ, Einstellungen sowie Anzahl und
-			Reihenfolge von Fragen und Optionen sind gesperrt. Texte, richtige Antworten und Lösungen
-			kannst du weiter ändern.
+		<p class="message">
+			This poll was already used in a session. Type, settings and the number and order of questions
+			and options are locked. You can still change texts, correct answers and solutions.
 		</p>
 	{/if}
 
@@ -292,123 +309,285 @@
 			save();
 		}}
 	>
-		<label class="block">
-			Titel
-			<input type="text" maxlength="200" bind:value={draft.title} />
-		</label>
-		<label class="block">
-			Beschreibung (optional)
-			<textarea rows="2" maxlength="2000" bind:value={draft.description}></textarea>
-		</label>
-		{#if issuesOfPoll(issues).length > 0}
-			<ul class="errors">
-				{#each issuesOfPoll(issues) as issue (issue.path + issue.message)}
-					<li>{issue.path}: {issue.message}</li>
-				{/each}
-			</ul>
-		{/if}
+		<section class="card details" aria-label="Poll details">
+			<label class="field">
+				Title
+				<input type="text" maxlength="200" bind:value={draft.title} placeholder="Untitled poll" />
+			</label>
+			<label class="field">
+				<span>Description <span class="optional">(optional)</span></span>
+				<textarea rows="2" maxlength="2000" bind:value={draft.description}></textarea>
+			</label>
+			{#if issuesOfPoll(issues).length > 0}
+				<ul class="errors">
+					{#each issuesOfPoll(issues) as issue (issue.path + issue.message)}
+						<li>{issue.path}: {issue.message}</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
 
-		<h2>Fragen ({draft.questions.length})</h2>
-		{#each draft.questions as question, index (question.key)}
-			<QuestionEditor
-				bind:question={draft.questions[index]}
-				{index}
-				total={draft.questions.length}
-				{locked}
-				issues={issuesOfQuestion(issues, index)}
-				onmove={(delta) => moveItem(draft.questions, index, index + delta)}
-				onremove={() => removeQuestion(index)}
-				onduplicate={() => draft.questions.splice(index + 1, 0, copyQuestion(question))}
-			/>
-		{:else}
-			<p>Noch keine Fragen.</p>
-		{/each}
+		<h2 class="section-title">
+			Questions <span class="count">{draft.questions.length}</span>
+		</h2>
+
+		<div class="questions">
+			{#each draft.questions as question, index (question.key)}
+				<QuestionEditor
+					bind:question={draft.questions[index]}
+					{index}
+					total={draft.questions.length}
+					{locked}
+					issues={issuesOfQuestion(issues, index)}
+					onmove={(delta) => moveItem(draft.questions, index, index + delta)}
+					onremove={() => removeQuestion(index)}
+					onduplicate={() => draft.questions.splice(index + 1, 0, copyQuestion(question))}
+				/>
+			{:else}
+				<p class="empty">No questions yet. Pick a type below and add the first one.</p>
+			{/each}
+		</div>
 
 		{#if !locked}
 			<div class="add">
-				<select bind:value={newType} aria-label="Typ der neuen Frage">
+				<label for="new-type" class="add-label">Add a question</label>
+				<select id="new-type" bind:value={newType}>
 					{#each QUESTION_TYPES as type (type)}
 						<option value={type}>{QUESTION_TYPE_INFO[type].label}</option>
 					{/each}
 				</select>
-				<button type="button" onclick={addQuestion}>+ Frage hinzufügen</button>
+				<button class="button" type="button" onclick={addQuestion}>+ Add</button>
 			</div>
 		{/if}
 
 		<div class="bar">
-			<button type="submit" disabled={saving || !dirty}>
-				{saving ? 'Speichern …' : 'Speichern'}
-			</button>
-			<span role="status" class:error={message && !message.ok}>
+			<span
+				role="status"
+				class="status"
+				class:error={message && !message.ok}
+				class:ok={message?.ok}
+			>
 				{#if message}
 					{message.text}
 				{:else if dirty}
-					Ungespeicherte Änderungen
+					● Unsaved changes
 				{:else}
-					Alles gespeichert
+					✓ All changes saved
 				{/if}
 			</span>
 			{#if conflict}
-				<button type="button" onclick={reload}>Neu laden</button>
+				<button class="button" type="button" onclick={reload}>Reload</button>
 			{/if}
+			<button class="button primary" type="submit" disabled={saving || !dirty}>
+				{saving ? 'Saving…' : 'Save'}
+			</button>
 		</div>
 	</form>
 
-	<details class="menu">
-		<summary>Weitere Aktionen</summary>
-		<button type="button" onclick={duplicate} disabled={dirty}>Poll duplizieren</button>
-		{#if dirty}<small>Zum Duplizieren zuerst speichern.</small>{/if}
+	<section class="more" aria-labelledby="more-title">
+		<h2 id="more-title" class="section-title">More actions</h2>
+		<div class="more-row">
+			<div>
+				<strong>Duplicate</strong>
+				<p>Creates a copy of the saved poll{dirty ? ' – save first' : ''}.</p>
+			</div>
+			<button class="button" type="button" onclick={duplicate} disabled={dirty}>Duplicate</button>
+		</div>
 		{#if !archived}
-			<button type="button" onclick={() => setArchived(true)}>Archivieren</button>
+			<div class="more-row">
+				<div>
+					<strong>Archive</strong>
+					<p>Hides the poll from the dashboard; results stay. You can restore it any time.</p>
+				</div>
+				<button class="button" type="button" onclick={() => setArchived(true)}>Archive</button>
+			</div>
 		{/if}
 		{#if role === 'owner'}
-			<button type="button" onclick={remove} disabled={locked}>Löschen</button>
-			{#if locked}<small>Mit Sessions nicht möglich, archiviere den Poll stattdessen.</small>{/if}
+			<div class="more-row">
+				<div>
+					<strong>Delete</strong>
+					<p>
+						{locked
+							? 'Not possible once the poll has sessions – archive it instead.'
+							: 'Deletes the poll for good.'}
+					</p>
+				</div>
+				<button class="button danger" type="button" onclick={remove} disabled={locked}>
+					Delete
+				</button>
+			</div>
 		{/if}
-	</details>
+	</section>
 {/if}
 
 <style>
-	.block {
+	.head {
+		margin-bottom: var(--space-5);
+	}
+
+	.back {
+		display: inline-block;
+		margin-bottom: var(--space-3);
+		color: var(--color-foreground-secondary);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.back:hover {
+		color: var(--color-foreground-accent);
+	}
+
+	.head-row {
 		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-		margin-block: 0.5rem;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: var(--space-4);
 	}
-	.notice {
-		padding: 0.75rem 1rem;
-		border: 1px solid var(--color-stroke-information);
-		border-radius: 0.5rem;
-		background: var(--color-background-information-subtle);
+
+	.head-title {
+		min-width: 0;
 	}
-	.errors,
-	.error {
-		color: var(--color-foreground-attention);
+
+	.head-title h1 {
+		overflow-wrap: anywhere;
 	}
-	.links {
+
+	.head-actions {
+		display: flex;
+		gap: var(--space-2);
+	}
+
+	.hint {
+		margin: var(--space-2) 0 0;
+		color: var(--color-foreground-secondary);
+		font-size: 0.875rem;
+		text-align: right;
+	}
+
+	.description {
+		color: var(--color-foreground-secondary);
+	}
+
+	.banner {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 1rem;
+		justify-content: space-between;
+		gap: var(--space-3);
 	}
-	.menu {
-		margin-block: 2rem;
+
+	.banner p {
+		margin: 0;
+		flex: 1 1 20rem;
 	}
-	.menu button {
-		margin-inline-end: 0.5rem;
+
+	.banner-actions {
+		display: flex;
+		gap: var(--space-2);
 	}
+
+	.details {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+		border-top: 4px solid var(--color-stroke-accent);
+	}
+
+	.section-title {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		margin: var(--space-6) 0 var(--space-4);
+		font-size: 1.25rem;
+	}
+
+	.count {
+		padding: 0 var(--space-2);
+		background: var(--color-background-tertiary);
+		color: var(--color-foreground-secondary);
+		font-size: 0.9375rem;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.questions {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+	}
+
+	.questions .empty {
+		border: 1px dashed var(--color-stroke-default);
+		background: var(--color-background-primary);
+	}
+
 	.add {
 		display: flex;
-		gap: 0.5rem;
-		margin-block: 1rem;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		margin-top: var(--space-3);
+		padding: var(--space-4);
+		border: 1px dashed var(--color-stroke-default);
 	}
+
+	.add-label {
+		margin-right: auto;
+		font-weight: 600;
+	}
+
+	.errors {
+		margin: 0;
+		padding-left: 1.25rem;
+		color: var(--color-foreground-attention);
+		font-size: 0.9375rem;
+	}
+
+	/* save bar: always in reach at the bottom of the window */
 	.bar {
 		position: sticky;
 		bottom: 0;
+		z-index: 1;
 		display: flex;
 		align-items: center;
-		gap: 1rem;
-		padding: 0.75rem 0;
+		gap: var(--space-3);
+		margin-top: var(--space-5);
+		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--color-stroke-subtle);
 		background: var(--color-background-primary);
+		box-shadow: 0 -4px 16px light-dark(oklch(0% 0 0 / 0.06), oklch(0% 0 0 / 0.4));
+	}
+
+	.status {
+		margin-right: auto;
+		color: var(--color-foreground-secondary);
+		font-size: 0.9375rem;
+	}
+
+	.status.ok {
+		color: var(--color-foreground-success);
+	}
+
+	.status.error {
+		color: var(--color-foreground-attention);
+	}
+
+	.more {
+		margin-top: var(--space-8);
+	}
+
+	.more-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-4);
+		padding: var(--space-4) 0;
+		border-top: 1px solid var(--color-stroke-subtle);
+	}
+
+	.more-row p {
+		margin: var(--space-1) 0 0;
+		color: var(--color-foreground-secondary);
+		font-size: 0.9375rem;
 	}
 </style>

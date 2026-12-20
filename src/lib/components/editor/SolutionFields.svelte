@@ -9,37 +9,54 @@
 	}
 </script>
 
-<fieldset>
-	<legend>Richtige Antwort</legend>
-	<label>
+<fieldset class="group">
+	<legend>Correct answer</legend>
+	<label class="check">
 		<input
 			type="checkbox"
 			checked={question.solution !== null}
 			onchange={(event) => toggle(event.currentTarget.checked)}
 		/>
-		Richtigen Bereich festlegen
+		Set a correct range
 	</label>
 
 	{#if question.solution}
 		{@const solution = question.solution}
-		{#if question.type === 'slider' || question.type === 'number'}
-			<label>von <input type="number" step="any" bind:value={solution.min} /></label>
-			<label>bis <input type="number" step="any" bind:value={solution.max} /></label>
-		{:else if question.type === 'date'}
-			<label>von <input type="date" bind:value={solution.from} /></label>
-			<label>bis <input type="date" bind:value={solution.to} /></label>
-		{:else if question.type === 'time'}
-			<label>von <input type="time" bind:value={solution.from} /></label>
-			<label>bis <input type="time" bind:value={solution.to} /></label>
-		{/if}
+		<div class="range">
+			{#if question.type === 'slider' || question.type === 'number'}
+				<label>From <input type="number" step="any" bind:value={solution.min} /></label>
+				<label>To <input type="number" step="any" bind:value={solution.max} /></label>
+			{:else if question.type === 'date'}
+				<label>From <input type="date" bind:value={solution.from} /></label>
+				<label>To <input type="date" bind:value={solution.to} /></label>
+			{:else if question.type === 'time'}
+				<label>From <input type="time" bind:value={solution.from} /></label>
+				<label>To <input type="time" bind:value={solution.to} /></label>
+			{/if}
+		</div>
 	{/if}
 </fieldset>
 
 <style>
-	label {
-		display: inline-flex;
+	.check {
+		display: flex;
 		align-items: center;
-		gap: 0.25rem;
-		margin-inline-end: 1rem;
+		gap: var(--space-2);
+		font-size: 0.9375rem;
+	}
+
+	.range {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 12rem));
+		gap: var(--space-3);
+		margin-top: var(--space-3);
+	}
+
+	.range label {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		font-size: 0.875rem;
+		font-weight: 600;
 	}
 </style>

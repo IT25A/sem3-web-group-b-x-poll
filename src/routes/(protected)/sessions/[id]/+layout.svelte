@@ -20,6 +20,11 @@
 	const code = $derived<string | undefined>(page.data.code);
 </script>
 
+<svelte:head>
+	<!-- the pages have no title of their own: e.g. "Moderator - Lecture 5 - x-poll" -->
+	<title>{[viewName, pollTitle, 'x-poll'].filter(Boolean).join(' - ')}</title>
+</svelte:head>
+
 <LiveShell view={viewName} homeHref="/dashboard">
 	{#snippet meta()}
 		{#if pollTitle}<span class="title">{pollTitle}</span>{/if}

@@ -15,6 +15,10 @@
 	const viewName = $derived(VIEW_NAMES[page.route.id ?? ''] ?? null);
 </script>
 
+<svelte:head>
+	<title>{viewName ?? 'Overview'} - Prototype - x-poll</title>
+</svelte:head>
+
 <LiveShell view={viewName} homeHref="/poll">
 	{@render children()}
 </LiveShell>

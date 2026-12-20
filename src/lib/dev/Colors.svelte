@@ -27,7 +27,7 @@
 </script>
 
 <svelte:head>
-	<title>Colors</title>
+	<title>Colours - Dev - x-poll</title>
 </svelte:head>
 
 <main>

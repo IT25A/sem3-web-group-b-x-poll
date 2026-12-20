@@ -34,7 +34,7 @@
 			<div>
 				<dt>Status</dt>
 				<dd class="word" class:live={data.isActive}>
-					{data.isActive ? `Running · ${data.session.join_code}` : 'Ended'}
+					{data.isActive ? `Running - ${data.session.join_code}` : 'Ended'}
 				</dd>
 			</div>
 		</dl>
