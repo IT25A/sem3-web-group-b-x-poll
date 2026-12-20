@@ -6,7 +6,7 @@
 	import LiveShell from '#lib/components/LiveShell.svelte';
 
 	const RESPONSIBLE = ['Hendrik Bernhardt', 'Jendrik Riedel', 'Melvin Focke'];
-	const EMAIL = 'hendrik.bernhardt@web.de';
+	const EMAIL = 'admin@it25a.de';
 </script>
 
 <svelte:head>
