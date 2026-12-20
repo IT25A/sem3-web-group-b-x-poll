@@ -14,7 +14,7 @@
 
 <main class="results">
 	<header class="head">
-		<a href="/dashboard" class="back">← Zurück zum Dashboard</a>
+		<a href="/dashboard" class="back">← Back to dashboard</a>
 		<p class="eyebrow">Results</p>
 		<h1>{data.session.poll_title}</h1>
 
