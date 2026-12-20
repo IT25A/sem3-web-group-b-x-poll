@@ -47,7 +47,8 @@ export const variables = defineEnvVars({
 	POSTGRES_HOST: { schema: hostname('POSTGRES_HOST') },
 	POSTGRES_PORT: { schema: port('POSTGRES_PORT') },
 	ADMIN_GROUP: {
-		description: 'OIDC group whose members may open the admin pages; unset = nobody is admin',
+		description:
+			'OIDC group (or comma-separated list of groups) whose members may open the admin pages; unset = nobody is admin',
 		schema: (value) => value?.trim() || undefined
 	}
 });
