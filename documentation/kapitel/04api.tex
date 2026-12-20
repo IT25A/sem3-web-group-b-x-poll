@@ -1,0 +1,34 @@
+\chapter{API-Entwicklung}\label{ch:api}
+
+\section{Die API-Technologie}\label{sec:api-technologie}
+
+Die Schnittstelle von X-Poll ist als REST-API umgesetzt. REST (Representational State Transfer) ist ein Architekturstil, bei dem eine Anwendung ihre Daten als Ressourcen mit eindeutigen URLs bereitstellt. Clients greifen über die standardisierten HTTP-Methoden auf diese Ressourcen zu und tauschen Repräsentationen aus, in unserem Fall JSON~\cite{fielding_rest,rfc9110}.
+Die API ist kein eigenständiges Backend, sondern Teil des SvelteKit-Projekts. Jeder Endpunkt ist eine Datei \texttt{+server.ts} unterhalb von \texttt{src/routes/api}, die für jede unterstützte HTTP-Methode eine Funktion exportiert~\cite{sveltekit_docs}. Weboberfläche und API teilen sich so Datenbankzugriff, Validierung und Typdefinitionen.
+
+Ergänzt wird die REST-API durch Server-Sent Events (SSE). Über diesen Kanal benachrichtigt der Server die geöffneten Seiten einer laufenden Session, sobald sich etwas ändert~\cite{whatwg_sse}.
+
+\section{Kernaspekte der API-Technologie}\label{sec:kernaspekte-api}
+
+\paragraph{Ressourcen und Methoden.}
+Die API stellt die Ressourcen \textit{Polls} und \textit{Sessions} bereit sowie für Administratoren \textit{Users} und eine Gesamtübersicht aller Polls. Insgesamt bietet sie 13 Operationen auf neun Pfaden. Die Methoden werden ihrer Semantik entsprechend eingesetzt: \texttt{GET} liest, \texttt{POST} legt an, \texttt{PUT} ersetzt einen Poll vollständig, \texttt{PATCH} ändert einzelne Eigenschaften wie den Archivstatus und \texttt{DELETE} löscht. Damit erfüllt die API Stufe~2 des Richardson Maturity Models~\cite{fowler_rmm}. Hypermedia-Links (Stufe~3) sind nicht umgesetzt.
+
+\paragraph{Statuscodes und Fehler.}
+Erfolgreiche Anfragen antworten mit \texttt{200}, \texttt{201} oder \texttt{204}, Fehler werden einheitlich als JSON-Objekt mit Code, Meldung und gegebenenfalls einer Liste einzelner Validierungsfehler beantwortet. Verwendet werden \texttt{400} für fehlerhafte Anfragen, \texttt{401} ohne Anmeldung, \texttt{403} ohne Berechtigung, \texttt{404} für nicht vorhandene Ressourcen und \texttt{422} für ungültige Daten. Für Polls, auf die ein Nutzer keinen Zugriff hat, antwortet die API ebenfalls mit \texttt{404}, damit ihre Existenz nicht preisgegeben wird.
+
+\paragraph{Konsistenz.}
+Beim Speichern eines Polls sendet der Client den ihm bekannten Änderungszeitpunkt mit. Hat zwischenzeitlich eine andere Person den Poll gespeichert, antwortet die API mit \texttt{409 Conflict}, anstatt deren Änderungen zu überschreiben (optimistisches Sperren). Ebenfalls mit \texttt{409} wird abgelehnt, die Struktur eines Polls zu ändern, zu dem bereits Sessions existieren, da sonst die gespeicherten Ergebnisse nicht mehr zu den Fragen passen würden.
+
+\paragraph{Pagination und Filter.}
+Listen werden über die Parameter \texttt{page} und \texttt{limit} seitenweise ausgeliefert und enthalten die Gesamtzahl der Treffer. Die Session-Liste lässt sich zusätzlich nach Status, Poll und Suchbegriff filtern, die Poll-Liste nach Suchbegriff, Rolle und Archivstatus.
+
+\paragraph{Authentifizierung und Berechtigungen.}
+Die Anmeldung erfolgt über OpenID Connect (OIDC) mit der Bibliothek Better Auth~\cite{oidc_core,better_auth}. Beim ersten Login wird der Nutzer automatisch in der Datenbank angelegt, eine separate Registrierung ist daher nicht nötig. Innerhalb eines Polls gibt es die Rollen \textit{Owner}, \textit{Editor} und \textit{Viewer}. Die Administrationsendpunkte unter \texttt{/api/admin} sind den Mitgliedern einer festgelegten OIDC-Gruppe vorbehalten.
+
+\paragraph{Echtzeit-Aktualisierung.}
+Pro Session existiert ein SSE-Endpunkt. Die Ereignisse enthalten keine Daten, sondern nur die Information, dass sich die aktuelle Frage, die Stimmen oder die Ergebnisanzeige geändert haben. Die Seiten laden daraufhin ihre Daten über die regulären \texttt{load}-Funktionen von SvelteKit neu.
+
+\section{Begründung der Wahl}\label{sec:begruendung-api}
+
+Das Datenmodell von X-Poll besteht aus klar abgegrenzten Ressourcen, die überwiegend angelegt, gelesen, geändert und gelöscht werden. Dieses Muster bildet REST direkt ab. GraphQL wurde als Alternative betrachtet. Seine Stärke, dass Clients die benötigten Felder flexibel selbst zusammenstellen, bringt hier wenig Nutzen, da es mit der eigenen Weboberfläche nur einen Client mit bekannten Anforderungen gibt~\cite{graphql_spec}. REST-Endpunkte werden von SvelteKit zudem ohne Zusatzbibliothek unterstützt und nutzen HTTP-Statuscodes, Methoden und Caching-Semantik unmittelbar.
+
+Für die Echtzeitfunktion wurden Server-Sent Events gegenüber WebSockets bevorzugt. Die Kommunikation ist einseitig, da Stimmen und Moderationsaktionen ohnehin als normale HTTP-Anfragen gesendet werden. SSE läuft über eine gewöhnliche HTTP-Verbindung, wird von Browsern über die \texttt{EventSource}-Schnittstelle nativ unterstützt und baut abgebrochene Verbindungen automatisch wieder auf~\cite{whatwg_sse}. WebSockets hätten bei der eingesetzten Node-Konfiguration einen zusätzlichen Server erfordert, ohne für diesen Anwendungsfall einen Vorteil zu bieten.
