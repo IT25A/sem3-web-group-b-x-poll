@@ -64,8 +64,7 @@ Where data goes through which channel:
 | `/admin/polls`            | admin: all polls, search, filter, delete    |
 | `/impressum`              | legal notice                                |
 
-Development and prototype pages: `/seed-polls`, `/colors`, `/create-poll`, `/poll/*`,
-`/oidc-example`.
+Development pages (only while developing): `/seed-polls`, `/colors`.
 
 ### REST API
 
@@ -129,10 +128,20 @@ src/routes/                 pages, form actions and the REST API (src/routes/api
 
 ## Tests
 
-`npm test` runs the unit tests of the pure logic (validation of questions and answers, editor
-draft, draft storage, theme). `npm run test:coverage` prints the line coverage.
+`npm test` runs the tests with the Node test runner, no database or browser needed:
+
+- pure logic: validation of questions and answers, editor draft, draft storage, theme, chart bins
+- API helpers (`api()` error mapping, auth checks, parameters, JSON bodies) and the API client
+- live sessions: state of a running session, Server-Sent Events hub, voter cookie
+- admin queries and the admin endpoints, called like SvelteKit calls them
+
+`src/test/setup.ts` is loaded first: it replaces `$app/env/private` with test values and the
+PostgreSQL pool with a fake (`src/test/fake-db.ts`) that records the SQL and returns the rows a
+test gives it. `npm run test:coverage` prints the line coverage of all loaded files. Counting
+every TypeScript file in `src` (untested ones as 0 %), about 57 % of the lines are covered;
+Svelte components are not measured.
 
 ## Code style
 
 Prettier (tabs, single quotes, no trailing commas, line width 100). Public functions have doc
-comments; code and comments are English, the user interface is German.
+comments; code, comments and the user interface are English.

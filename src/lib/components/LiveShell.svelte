@@ -1,13 +1,13 @@
 <script lang="ts">
 	/**
-	 * Shared shell of all live views (vote, presentation, moderator, results), used by the
-	 * /poll prototype and the real sessions: brand bar, page background, font and the
-	 * spacing / shape tokens the views use.
+	 * Shared shell of every page: brand bar with the light / dark switch, page background, font
+	 * and the spacing / shape tokens the pages use.
 	 * Colours come from the global tokens in variables.css; in dark mode these views use their
 	 * own lime accent (see the `data-palette` styles below).
 	 */
 	import '@fontsource-variable/schibsted-grotesk/index.css';
 	import type { Snippet } from 'svelte';
+	import ThemeToggle from './ThemeToggle.svelte';
 
 	let {
 		view = null,
@@ -40,9 +40,10 @@
 		{#if view}
 			<span class="view-name">{view}</span>
 		{/if}
-		{#if meta}
-			<div class="meta">{@render meta()}</div>
-		{/if}
+		<div class="meta">
+			{@render meta?.()}
+			<ThemeToggle />
+		</div>
 	</header>
 
 	{@render children()}

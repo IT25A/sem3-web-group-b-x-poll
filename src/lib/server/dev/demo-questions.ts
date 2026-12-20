@@ -1,9 +1,7 @@
 /**
- * Hardcoded sample questions for the live poll example: one per question type.
- *
- * They have the same shape as the questions that come from the database for participants
- * (`PublicQuestionWithOptions`), so the components in `#lib/components` can be styled with
- * this example and later work unchanged with real polls.
+ * Sample questions, one per question type, for the demo polls of the dev seed page
+ * (`/seed-polls`). Same shape as the questions participants get from the database
+ * (`PublicQuestionWithOptions`).
  */
 import { parseConfig, type QuestionType } from '#lib/question-types.ts';
 import type { PublicQuestionWithOptions } from '#lib/server/db/types.ts';

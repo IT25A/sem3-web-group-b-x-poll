@@ -7,11 +7,13 @@ const RELOAD_DELAY_MS = 100;
 
 /**
  * Reloads the data of the page (`depends('app:poll')`) when the server sends one of the events.
- * The event stream is `data.eventsUrl` of the page, the prototype under /poll has none.
+ * The event stream is `data.eventsUrl` of the page.
  */
 export function useLiveUpdates(eventNames: string[]) {
 	onMount(() => {
-		const source = new EventSource(page.data.eventsUrl ?? '/poll/events');
+		const url: string | undefined = page.data.eventsUrl;
+		if (!url) return;
+		const source = new EventSource(url);
 		let timer: ReturnType<typeof setTimeout> | undefined;
 
 		function refresh() {

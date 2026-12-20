@@ -9,7 +9,7 @@ import {
 	isRevealed,
 	voterKey
 } from '#lib/server/live/state.ts';
-import { getVoterId } from '#lib/server/poll/voter.ts';
+import { getVoterId } from '#lib/server/live/voter.ts';
 
 const ENDED = 'This session has ended.';
 

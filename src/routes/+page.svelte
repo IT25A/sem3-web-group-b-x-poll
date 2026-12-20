@@ -51,11 +51,12 @@
 
 <LiveShell>
 	{#snippet meta()}
+		<!-- the main action is a filled button, log-out a quiet text button next to it -->
 		{#if data.loggedIn}
-			<a class="bar-link" href="/dashboard">Dashboard</a>
-			<LogoutButton class="bar-link" />
+			<LogoutButton class="bar-logout" />
+			<a class="bar-button" href="/dashboard">Dashboard →</a>
 		{:else}
-			<a class="bar-link" href="/login">Log in</a>
+			<a class="bar-button" href="/login">Log in</a>
 		{/if}
 	{/snippet}
 
@@ -168,20 +169,36 @@
 		padding: 5rem var(--space-5);
 	}
 
-	/* :global so the log-out button (own component) gets the same look */
-	:global(.bar-link) {
-		padding: 0;
-		border: none;
-		background: none;
-		font: inherit;
-		cursor: pointer;
-		color: var(--color-foreground-primary);
+	.bar-button {
+		flex: none;
+		padding: var(--space-1) var(--space-3);
+		background: var(--color-background-accent);
+		color: var(--color-foreground-on-accent);
 		font-weight: 600;
 		text-decoration: none;
+		transition: background-color 0.15s;
 	}
 
-	:global(.bar-link:hover) {
-		color: var(--color-foreground-accent);
+	.bar-button:hover {
+		background: var(--color-state-accent-hover);
+	}
+
+	/* :global because the button lives in its own component (LogoutButton) */
+	:global(.bar-logout) {
+		flex: none;
+		padding: var(--space-1) var(--space-2);
+		border: none;
+		background: none;
+		color: var(--color-foreground-secondary);
+		font: inherit;
+		font-size: 0.875rem;
+		text-decoration: underline;
+		text-underline-offset: 0.2em;
+		cursor: pointer;
+	}
+
+	:global(.bar-logout:hover) {
+		color: var(--color-foreground-attention);
 	}
 
 	/* ---------- hero ---------- */
