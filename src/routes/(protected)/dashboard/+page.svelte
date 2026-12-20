@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LogoutButton from '#lib/components/LogoutButton.svelte';
 	import Preview from '#lib/components/Preview.svelte';
 	import type { PollWithQuestionsListItem } from '#lib/server/db/types.ts';
 
@@ -21,6 +22,12 @@
 		});
 	}
 </script>
+
+<header class="account">
+	<a href="/" class="home">x-poll</a>
+	<span class="user">{data.user.name}</span>
+	<LogoutButton label="Abmelden" class="logout-btn" />
+</header>
 
 <div class="dashboard">
 	{#if data.runningSessions.length > 0}
@@ -103,6 +110,33 @@
 </dialog>
 
 <style>
+	.account {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		padding: 0.75rem 2rem;
+		border-bottom: 1px solid var(--color-stroke-subtle);
+	}
+	.home {
+		margin-right: auto;
+		font-weight: 700;
+		color: inherit;
+		text-decoration: none;
+	}
+	.user {
+		color: var(--color-foreground-secondary);
+	}
+	.account :global(.logout-btn) {
+		padding: 0.25em 0.75em;
+		border: 1px solid var(--color-stroke-subtle);
+		background: none;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	.account :global(.logout-btn:hover) {
+		border-color: currentColor;
+	}
 	.dashboard {
 		padding: 2rem;
 		display: flex;

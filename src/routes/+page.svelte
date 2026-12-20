@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import LiveShell from '#lib/components/LiveShell.svelte';
+	import LogoutButton from '#lib/components/LogoutButton.svelte';
 
 	let { data, form } = $props();
 
@@ -52,6 +53,7 @@
 	{#snippet meta()}
 		{#if data.loggedIn}
 			<a class="bar-link" href="/dashboard">Dashboard</a>
+			<LogoutButton class="bar-link" />
 		{:else}
 			<a class="bar-link" href="/login">Log in</a>
 		{/if}
@@ -71,10 +73,12 @@
 						<a class="button primary" href="/dashboard">Go to dashboard</a>
 						<a class="button" href="/polls/new">Create a poll</a>
 					{:else}
-						<a class="button primary" href="/login">Log in</a>
-						<a class="button" href="/login">Create a poll</a>
+						<a class="button primary" href="/login">Log in to create polls</a>
 					{/if}
 				</div>
+				{#if !data.loggedIn}
+					<p class="note">Joining a poll works without an account.</p>
+				{/if}
 			</div>
 
 			<!-- the most important action for participants: join with the code from the screen -->
@@ -161,13 +165,19 @@
 		padding: 5rem var(--space-5);
 	}
 
-	.bar-link {
+	/* :global so the log-out button (own component) gets the same look */
+	:global(.bar-link) {
+		padding: 0;
+		border: none;
+		background: none;
+		font: inherit;
+		cursor: pointer;
 		color: var(--color-foreground-primary);
 		font-weight: 600;
 		text-decoration: none;
 	}
 
-	.bar-link:hover {
+	:global(.bar-link:hover) {
 		color: var(--color-foreground-accent);
 	}
 
@@ -219,6 +229,12 @@
 		flex-wrap: wrap;
 		gap: var(--space-3);
 		margin-top: var(--space-6);
+	}
+
+	.note {
+		margin: var(--space-3) 0 0;
+		color: var(--color-foreground-secondary);
+		font-size: 0.9375rem;
 	}
 
 	.button {
