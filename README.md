@@ -11,7 +11,7 @@ Live-Umfragen Tool mit getrennter Präsentations- und Moderatoransicht.
 
 ## Lokal entwickeln
 
-Voraussetzungen: Node.js, npm und Docker (für die PostgreSQL-Datenbank).
+Voraussetzungen: Node.js v26, npm und Docker (für die PostgreSQL-Datenbank).
 
 ```sh
 # .env Datei anlegen
