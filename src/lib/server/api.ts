@@ -75,7 +75,7 @@ export function apiUser(event: RequestEvent) {
 
 /** A numeric route parameter such as `[id]`; anything else is a `404`. */
 export function idParam(event: RequestEvent, name = 'id'): number {
-	const id = Number(event.params[name]);
+	const id = Number((event.params as Record<string, string | undefined>)[name]);
 	if (!Number.isInteger(id) || id < 1) throw new ApiError(404, 'not_found', 'Not found');
 	return id;
 }

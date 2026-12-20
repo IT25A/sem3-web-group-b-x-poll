@@ -42,12 +42,13 @@
 
 	let { poll, role, locked }: Props = $props();
 
-	const canEdit = role !== 'viewer';
+	const canEdit = $derived(role !== 'viewer');
 
 	// svelte-ignore state_referenced_locally
 	let draft = $state(toDraft(poll));
 	// svelte-ignore state_referenced_locally
 	let updatedAt = $state(poll.updated_at.toISOString());
+	// svelte-ignore state_referenced_locally
 	let savedSnapshot = $state(snapshot(draft));
 
 	let saving = $state(false);
@@ -63,7 +64,11 @@
 	const dirty = $derived(snapshot(draft) !== savedSnapshot);
 
 	beforeNavigate(({ cancel, willUnload }) => {
-		if (dirty && !willUnload && !confirm('Ungespeicherte Änderungen gehen verloren. Seite verlassen?')) {
+		if (
+			dirty &&
+			!willUnload &&
+			!confirm('Ungespeicherte Änderungen gehen verloren. Seite verlassen?')
+		) {
 			cancel();
 		}
 	});
