@@ -1,11 +1,59 @@
 \chapter{Architektur}\label{ch:architektur}
 
+\section{Überblick}\label{sec:architektur-ueberblick}
+X-Poll besteht aus vier Teilen, die in Abbildung~\ref{fig:architektur} dargestellt sind. Der Browser zeigt die mit Svelte entwickelten Seiten an. Der SvelteKit-Server liefert diese Seiten aus, verarbeitet Anfragen und hält den Zustand laufender Sessions. Die PostgreSQL-Datenbank speichert alle dauerhaften Daten. Die Anmeldung übernimmt ein externer Identity Provider über OpenID Connect.
+
+Zwischen Browser und Server gibt es drei Kommunikationswege. Die Daten einer Seite werden beim Aufruf geladen. Der Ablauf einer Session, also Beitreten, Abstimmen und Moderieren, läuft über Formulare. Die Verwaltung von Polls und Sessions nutzt eine \acrfull{REST}-Schnittstelle unter \texttt{/api}, die Kapitel~\ref{ch:api} beschreibt. Live-Aktualisierungen erhalten die Teilnehmer über \acrfull{SSE}.
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        box/.style={draw, rounded corners, minimum width=3.2cm, minimum height=1.3cm, align=center},
+        link/.style={<->, >=Stealth, thick},
+        lbl/.style={font=\small, align=center}
+    ]
+        \node[box] (browser) {Browser\\(Svelte-Seiten)};
+        \node[box, right=2.6cm of browser] (server) {SvelteKit-Server\\(Node.js)};
+        \node[box, right=2.2cm of server] (db) {PostgreSQL};
+        \node[box, below=2.2cm of server] (idp) {Identity Provider\\(OIDC)};
+        \node[box, right=2.2cm of idp] (github) {GitHub};
+
+        \draw[link] (browser) -- node[lbl, above] {Seiten, REST (JSON),\\SSE} (server);
+        \draw[link] (server) -- node[lbl, above] {SQL} (db);
+        \draw[link] (browser) -- node[lbl, below left, xshift=-0.2cm] {Anmeldung\\(Weiterleitung)} (idp);
+        \draw[link] (server) -- node[lbl, right] {Token} (idp);
+        \draw[link] (idp) -- node[lbl, above] {Identität} (github);
+    \end{tikzpicture}
+    \caption{Architektur von X-Poll}
+    \label{fig:architektur}
+\end{figure}
+
 \section{SvelteKit}\label{sec:sveltekit}
-SvelteKit ist das offizielle Framework zur Entwicklung von Webanwendungen mit Svelte. Svelte selbst kompiliert beim Build Svelte Code in effizientes JavaScript und verzichtet dabei auf ein virtuelles DOM. SvelteKit ergänzt alles, was für eine Full Stack Anwendung nötig ist. Dazu gehören dateibasiertes Routing, Server Side Rendering (SSR), Prerendering sowie Server-Endpunkte für eigene APIs. Daten werden über \texttt{load}-Funktionen geladen. Formulare lassen sich mit Form Actions serverseitig verarbeiten. Als Build-Tool wird Vite verwendet, was unter anderem Hot Module Replacement ermöglicht. Über Adapter kann die Anwendung schließlich auf unterschiedlichen Plattformen wie Node.js oder statischen Hostern bereitgestellt werden. In unserem Projekt nutzen wir eben jenen Node Adapter~\cite{svelte_docs,sveltekit_docs}.
+SvelteKit ist das offizielle Framework zur Entwicklung von Webanwendungen mit Svelte und ein Fullstack-Framework: Oberfläche und Server entstehen in einem Projekt. Svelte selbst kompiliert beim Build Svelte Code in effizientes JavaScript und verzichtet dabei auf ein virtuelles DOM \cite{svelte_docs}. SvelteKit ergänzt alles, was für eine Full Stack Anwendung nötig ist. Dazu gehören dateibasiertes Routing, \acrfull{SSR}, Prerendering sowie Server-Endpunkte für eigene APIs. Daten werden über \texttt{load}-Funktionen geladen. Formulare lassen sich mit Form Actions serverseitig verarbeiten. Als Build-Tool wird Vite verwendet, was unter anderem Hot Module Replacement ermöglicht. Über Adapter kann die Anwendung schließlich auf unterschiedlichen Plattformen wie Node.js oder statischen Hostern bereitgestellt werden \cite{sveltekit_docs}. In unserem Projekt nutzen wir eben jenen Node Adapter.
+
+Svelte beschreibt Oberflächen in Komponenten, die HTML, CSS und TypeScript in einer Datei vereinen. Der Zustand einer Komponente wird mit Runen wie \texttt{\$state} und \texttt{\$derived} deklariert. Ändert sich ein Wert, aktualisiert Svelte nur die betroffenen Stellen der Seite \cite{svelte_docs}. Die Seiten der Anwendung ergeben sich aus der Ordnerstruktur unter \texttt{src/routes}.
+
+Eine Seite wird beim ersten Aufruf auf dem Server gerendert und an den Browser gesendet. Anschließend übernimmt der Browser die Seite und lädt weitere Seiten über clientseitiges Routing, ohne die Seite neu zu laden \cite{sveltekit_docs}. Nach dem ersten Aufruf verhält sich X-Poll daher wie eine \acrfull{SPA}.
+
+Für den Datenaustausch mit dem Server verwenden wir die in Abschnitt~\ref{sec:architektur-ueberblick} genannten drei Wege nach einer festen Regel. Form Actions sind an eine Seite gebunden und eignen sich für den Ablauf einer Session. Die \acrshort{REST}-Schnittstelle ist unabhängig von den Seiten und über HTTP-Verben und Statuscodes ansprechbar. Sie dient der Verwaltung von Polls und Sessions.
+
 \subsection{Begründung der Wahl}
 Melvin und Jendrik hatten bereits unterschiedlich fortgeschrittene Vorerfahrung mit SvelteKit. Hendrik hat ebenfalls während des Semesters im Modul \textit{Software Engineering} Erfahrung gesammelt. Besonders angenehm ist die Intuitivität vieler Funktionen in Svelte, wie das verwenden von \texttt{\{\#if\}} und \texttt{\{\#each\}} Blöcken. Die Vorerfahrung und subjektive Intuitivität machen SvelteKit zu einer offensichtlichen Wahl. Dass Svelte dazu tendiert sehr performant zu sein ist ein Bonus, aber war nicht ausschlaggebend.
 
-\section{PostgreSQL Datenbank}
+Ein weiterer Grund ist, dass Browser und Server in einem Projekt und in derselben Sprache entstehen. Dadurch nutzen beide dieselbe Prüfung der Eingaben, und Endpunkte für die \acrshort{REST}-Schnittstelle und die Live-Updates liegen neben den Seiten. Ein Vergleich mit anderen Frameworks folgt im Fazit.
+
+\section{PostgreSQL Datenbank}\label{sec:postgresql}
+Die Daten von X-Poll sind stark verknüpft. Ein Poll gehört einer Person und hat Fragen, Antwortoptionen und beliebig viele Sessions, in denen Antworten gespeichert werden. Eine relationale Datenbank bildet diese Beziehungen mit Fremdschlüsseln ab und stellt sicher, dass keine Antwort auf eine nicht vorhandene Frage verweist. Einstellungen, die vom Fragetyp abhängen, etwa der Wertebereich eines Schiebereglers, liegen als JSONB in einer Spalte und werden in der Anwendung geprüft. Das Schema sieht außerdem Mitglieder mit Rollen für gemeinsam bearbeitete Polls vor. Diese Funktion wurde aus Zeitgründen nicht umgesetzt.
+
+Beim Speichern eines Polls ändern sich mehrere Tabellen gleichzeitig. Das geschieht in einer Transaktion mit Zeilensperre, sodass der Poll entweder vollständig oder gar nicht gespeichert wird \cite{postgresql_docs}. Zusätzlich vergleicht die Anwendung den Änderungszeitpunkt, damit gleichzeitige Änderungen zweier Personen nicht unbemerkt überschrieben werden.
+
 \subsection{Begründung der Wahl}
-\section{Open ID Connect (OIDC)}
+Wegen der vielen Beziehungen und der Anforderung, Ergebnisse auch nach einer Session abrufen zu können, haben wir uns für eine relationale Datenbank entschieden. Der Zugriff erfolgt mit dem Treiber \texttt{pg} und selbst geschriebenem SQL ohne ORM. Änderungen am Schema liegen als nummerierte SQL-Dateien im Repository. Das hält den Code nachvollziehbar, verlangt aber mehr Handarbeit als ein ORM.
+
+\section{Open ID Connect (OIDC)}\label{sec:oidc}
+OpenID Connect ist eine Identitätsschicht auf dem Protokoll OAuth~2.0. X-Poll speichert keine Passwörter. Stattdessen leitet die Anwendung den Browser zum Identity Provider (IdP) weiter, der die Person anmeldet. Nach der Rückkehr erhält der Server einen Autorisierungscode und tauscht diesen gegen ein ID-Token mit den Nutzerdaten \cite{oidc_core}. Diesen Ablauf übernimmt auf Seiten von X-Poll die Bibliothek Better Auth \cite{better_auth}. Sie hält die Sitzung verschlüsselt in einem Cookie und benötigt dafür keine Tabelle in der Datenbank. Beim ersten Login legt X-Poll die Person in der Datenbank an, eine eigene Registrierung gibt es daher nicht.
+
+Der IdP ist ein eigener Dienst des Kurses IT25A. Er vermittelt zu GitHub: Die Anmeldung erfolgt mit dem GitHub-Konto, und der IdP ordnet dieses einer vorher eingetragenen Person mit ihren Gruppen zu. Nicht eingetragene Konten werden abgewiesen. Welche Personen eine Anwendung nutzen dürfen, ist deshalb am IdP festgelegt und muss nicht in jeder Anwendung des Kurses umgesetzt werden. Neben Name, E-Mail und Benutzername übermittelt der IdP die Gruppen der Person. X-Poll wertet sie aus, um Administratoren zu erkennen. Welcher Person ein Poll gehört, speichert X-Poll selbst in der Datenbank. Nur diese Person kann den Poll bearbeiten. Administratoren können zusätzlich Polls und Personen löschen.
+
 \subsection{Begründung der Wahl}
+Wir wollten etwas Neues ausprobieren, statt erneut eine Anwendung mit Benutzername und Passwort zu entwickeln. Außerdem besitzt jede Person im Kurs bereits ein Konto im IdP, sodass kein zusätzliches Passwort nötig ist. Alle nutzen ihr GitHub-Konto regelmäßig, und es entstehen keine unsicheren Passwörter.
