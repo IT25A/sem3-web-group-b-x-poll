@@ -227,6 +227,15 @@ export async function countAnswers(sessionId: number, questionId: number): Promi
 	return row?.count ?? 0;
 }
 
+/** Number of answers per question of a session, in one query; questions without answers are missing. */
+export async function countAnswersPerQuestion(sessionId: number): Promise<Map<number, number>> {
+	const rows = await query<{ question_id: number; count: number }>(
+		`SELECT question_id, count(*)::int AS count FROM answers WHERE session_id = $1 GROUP BY question_id`,
+		[sessionId]
+	);
+	return new Map(rows.map((row) => [row.question_id, row.count]));
+}
+
 // ---------------------------------------------------------------------------
 // Results
 // ---------------------------------------------------------------------------

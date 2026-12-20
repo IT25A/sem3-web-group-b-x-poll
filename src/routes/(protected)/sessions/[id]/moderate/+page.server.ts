@@ -1,4 +1,5 @@
 import { redirect, type RequestEvent } from '@sveltejs/kit';
+import { countAnswersPerQuestion } from '#lib/server/db/queries/answers.ts';
 import { requireActiveModerator } from '#lib/server/live/access.ts';
 import {
 	currentQuestion,
@@ -28,11 +29,16 @@ async function liveOf(event: RequestEvent) {
 export async function load(event) {
 	event.depends('app:poll');
 	const { session, live } = await liveOf(event);
+	const answerCounts = await countAnswersPerQuestion(session.id);
 
 	return {
 		question: currentQuestion(live),
 		...getProgress(live),
-		questions: getQuestionList(live),
+		// with the number of answers, so the moderator sees which questions are done
+		questions: getQuestionList(live).map((entry) => ({
+			...entry,
+			votes: answerCounts.get(entry.id) ?? 0
+		})),
 		view: getView(live),
 		showResults: isShowingResults(live),
 		totalVotes: await getTotalVotes(live),

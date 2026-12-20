@@ -122,7 +122,7 @@
 		padding: 1rem;
 		margin-block-end: 1rem;
 		border: 1px solid var(--color-stroke-subtle);
-		border-radius: 0.5rem;
+		border-radius: var(--radius-md, 0.5rem);
 		background: var(--color-background-secondary);
 	}
 
