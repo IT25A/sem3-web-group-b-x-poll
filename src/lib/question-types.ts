@@ -30,6 +30,7 @@ export const QUESTION_TYPES = [
 
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 
+/** Whether the value is one of the known question types. */
 export function isQuestionType(value: unknown): value is QuestionType {
 	return typeof value === 'string' && (QUESTION_TYPES as readonly string[]).includes(value);
 }
@@ -57,15 +58,19 @@ export class ValidationError extends Error {
 	}
 }
 
+/** Whether the error is a `ValidationError` (also across module copies). */
 export function isValidationError(error: unknown): error is ValidationError {
 	return error instanceof ValidationError;
 }
 
 /** One line per issue, e.g. for an error message in a form action. */
 export function formatIssues(issues: Issue[]): string {
-	return issues.map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message)).join('; ');
+	return issues
+		.map((issue) => (issue.path ? `${issue.path}: ${issue.message}` : issue.message))
+		.join('; ');
 }
 
+/** Joins path parts to the dotted form used in issues, e.g. `questions.2.config.max`. */
 export function joinPath(...parts: (string | number | null | undefined)[]): string {
 	return parts.filter((part) => part !== null && part !== undefined && part !== '').join('.');
 }

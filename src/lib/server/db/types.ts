@@ -98,6 +98,14 @@ export type PublicPollWithQuestions = Poll & { questions: PublicQuestionWithOpti
 export type PollListItem = Poll & { role: PollRole; question_count: number };
 export type PollWithQuestionsListItem = PublicPollWithQuestions & { role: PollRole };
 
+/** One page of a list, `total` counts all matches (for the page links). */
+export interface Page<T> {
+	items: T[];
+	page: number;
+	limit: number;
+	total: number;
+}
+
 // ---------------------------------------------------------------------------
 // Sessions
 // ---------------------------------------------------------------------------

@@ -10,6 +10,7 @@ import {
 	isShowingResults
 } from '#lib/server/live/state.ts';
 
+/** Loads the presentation view of a session (moderators only). */
 export async function load(event) {
 	event.depends('app:poll');
 	const { session } = await requireModerator(event);

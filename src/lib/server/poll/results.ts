@@ -30,6 +30,7 @@ function median(values: number[]): number | null {
 	return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+/** Builds the result summary of a question from the stored answers. */
 export function buildResults(
 	question: PublicQuestionWithOptions,
 	answers: AnswerInput[]

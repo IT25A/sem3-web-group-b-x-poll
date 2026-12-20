@@ -25,6 +25,7 @@ async function liveOf(event: RequestEvent) {
 	return { session, live: await getLive(session) };
 }
 
+/** Loads the moderator view of a session. */
 export async function load(event) {
 	event.depends('app:poll');
 	const { session, live } = await liveOf(event);
