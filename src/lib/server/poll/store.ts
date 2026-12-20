@@ -1,79 +1,94 @@
+import { parseAnswer, type AnswerInput } from '#lib/answer-validation.ts';
+import { formatIssues } from '#lib/question-types.ts';
+import type { PublicQuestionWithOptions, QuestionResults } from '#lib/server/db/types.ts';
 import { publish } from './hub';
-import { QUESTIONS, type Question } from './questions';
+import { QUESTIONS } from './questions';
+import { buildResults } from './results';
 
 type PollState = {
-    questionIndex: number;
-    showResults: boolean;
-    votes: Map<string, Map<string, string>>; // questionId -> voterId -> optionId
+	questionIndex: number;
+	showResults: boolean;
+	votes: Map<number, Map<string, AnswerInput>>; // questionId -> voterId -> answer
 };
 
 const g = globalThis as unknown as { __xpollState?: PollState };
-const state = g.__xpollState ?? { questionIndex: 0, showResults: false, votes: new Map() } as PollState;
+const state =
+	g.__xpollState ?? ({ questionIndex: 0, showResults: false, votes: new Map() } as PollState);
+g.__xpollState = state;
 
-export type VoteResult = 'ok' | 'stale-question' | 'invalid-option' | 'already-voted';
+export type VoteResult =
+	{ status: 'ok' | 'already-voted' | 'stale-question' } | { status: 'invalid'; message: string };
 
-export function getCurrentQuestion(): Question {
-    return QUESTIONS[state.questionIndex];
+export function getCurrentQuestion(): PublicQuestionWithOptions {
+	return QUESTIONS[state.questionIndex];
 }
 
-export function getProgress()  {
-    return { index: state.questionIndex, total: QUESTIONS.length };
+/** All questions with just what is needed for a list. */
+export function getQuestionList() {
+	return QUESTIONS.map((question) => ({
+		id: question.id,
+		type: question.type,
+		text: question.question_text
+	}));
+}
+
+export function getProgress() {
+	return { index: state.questionIndex, total: QUESTIONS.length };
 }
 
 export function getShowResults(): boolean {
-    return state.showResults;
+	return state.showResults;
 }
 
-export function getVoteOf(voterId: string, questionId: string): string | null {
-    return state.votes.get(questionId)?.get(voterId) ?? null;
+/** The answer of a participant, or null if they have not answered yet. */
+export function getVoteOf(voterId: string, questionId: number): AnswerInput | null {
+	return state.votes.get(questionId)?.get(voterId) ?? null;
 }
 
-export function getTotalVotes(questionId: string): number {
-    return state.votes.get(questionId)?.size ?? 0;
+export function getTotalVotes(questionId: number): number {
+	return state.votes.get(questionId)?.size ?? 0;
 }
 
-export function getCounts(question: Question) {
-    const counts = new Map<string, number>();
-    for (const optionId of state.votes.get(question.id)?.values() ?? []) {
-        counts.set(optionId, (counts.get(optionId) ?? 0) + 1);
-    }
-    return question.options.map((option) => ({ ...option, count: counts.get(option.id) ?? 0}));
+export function getResults(question: PublicQuestionWithOptions): QuestionResults {
+	return buildResults(question, [...(state.votes.get(question.id)?.values() ?? [])]);
 }
 
-export function castVote(voterId: string, questionId: string, optionId: string): VoteResult {
-    const question = getCurrentQuestion();
+/** `raw` is what `answerFromFormData` returns. Only the first answer of a participant counts. */
+export function castVote(voterId: string, questionId: number, raw: unknown): VoteResult {
+	const question = getCurrentQuestion();
+	if (question.id !== questionId) return { status: 'stale-question' };
 
-    if (question.id !== questionId) return 'stale-question';
-    if (!question.options.some((option) => option.id === optionId)) return 'invalid-option';
+	const answer = parseAnswer(question, raw);
+	if (!answer.ok) return { status: 'invalid', message: formatIssues(answer.issues) };
 
-    let votes = state.votes.get(questionId);
-    if (!votes) {
-        votes = new Map();
-        state.votes.set(questionId, votes);
-    }
-    if (votes.has(voterId)) return 'already-voted'; // only first vote counts
+	let votes = state.votes.get(questionId);
+	if (!votes) {
+		votes = new Map();
+		state.votes.set(questionId, votes);
+	}
+	if (votes.has(voterId)) return { status: 'already-voted' };
 
-    votes.set(voterId, optionId);
-    publish('votes');
-    return 'ok';
+	votes.set(voterId, answer.value);
+	publish('votes');
+	return { status: 'ok' };
 }
 
 export function goToQuestion(index: number): void {
-    const clamped = Math.min(Math.max(index, 0), QUESTIONS.length - 1);
-    if (clamped === state.questionIndex) return;
-    state.questionIndex = clamped;
-    state.showResults = false; // every new question starts with results hidden
-    publish('question');
+	const clamped = Math.min(Math.max(index, 0), QUESTIONS.length - 1);
+	if (clamped === state.questionIndex) return;
+	state.questionIndex = clamped;
+	state.showResults = false; // every new question starts with results hidden
+	publish('question');
 }
 
 export function setShowResults(show: boolean): void {
-    state.showResults = show;
-    publish('results');
+	state.showResults = show;
+	publish('results');
 }
 
 export function resetPoll(): void {
-  state.votes.clear();
-  state.questionIndex = 0;
-  state.showResults = false;
-  publish('question');
+	state.votes.clear();
+	state.questionIndex = 0;
+	state.showResults = false;
+	publish('question');
 }

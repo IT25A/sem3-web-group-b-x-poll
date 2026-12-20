@@ -1,22 +1,28 @@
 <script lang="ts">
-    import { enhance } from '$app/forms';
-    import { useLiveUpdates } from '#lib/live.ts';
+	import { enhance } from '$app/forms';
+	import { useLiveUpdates } from '#lib/live.ts';
+	import QuestionForm from '#lib/components/QuestionForm.svelte';
 
-    let { data, form } = $props();
+	let { data, form } = $props();
 
-    useLiveUpdates(['question']); // participants only care about question changes
+	useLiveUpdates(['question']); // participants only care about question changes
 </script>
 
-<h1>{data.question.text}</h1>
+<h1>{data.question.question_text}</h1>
+{#if data.question.description}<p>{data.question.description}</p>{/if}
 
-{#if data.myVote}
-    <p>Thanks, your vote is in. Waiting for the next question…</p>
+{#if data.question.type === 'info'}
+	<p>Waiting for the next question…</p>
+{:else if data.hasVoted}
+	<p>Thanks, your vote is in. Waiting for the next question…</p>
 {:else}
-    <form method="POST" use:enhance>
-        <input type="hidden" name="questionId" value={data.question.id} />
-        {#each data.question.options as option (option.id)}
-            <button name="optionId" value={option.id}>{option.label}</button>
-        {/each}
-    </form>
-    {#if form?.message}<p>{form.message}</p>{/if}
+	<!-- the key resets the fields when the question changes -->
+	{#key data.question.id}
+		<form method="POST" use:enhance>
+			<input type="hidden" name="questionId" value={data.question.id} />
+			<QuestionForm question={data.question} />
+			<button>Send</button>
+		</form>
+	{/key}
+	{#if form?.message}<p>{form.message}</p>{/if}
 {/if}
