@@ -1,54 +1,56 @@
-# sv
+# x-poll
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Live-Umfragen Tool mit getrennter Präsentations- und Moderatoransicht.
 
-## Creating a project
+## Live-Instanz
 
-If you're seeing this, you've probably already done this step. Congrats!
+**https://x-poll.apps.it25a.de**
 
-```sh
-# create a new project
-npx sv create my-app
-```
+- **Login:** Die Anmeldung läuft per SSO mit GitHub.
+- **Alleine ausprobieren:** Am besten drei Fenster öffnen: Moderationsansicht, Präsentationsansicht und (z. B. auch auf dem Handy) die Teilnehmeransicht(en).
 
-To recreate this project with the same configuration:
+## Lokal entwickeln
 
-```sh
-# recreate this project
-npx sv@1.1.1 create --template minimal --types ts --add prettier ai-tools="ide:vscode,claude-code+delivery:plugin+tools:svelte-code-writer,svelte-core-bestpractices,svelte-file-editor,mcp+mcpSetup:remote" sveltekit-adapter="adapter:node" --install npm .
-```
-
-## Adding features
-
-Add features to your project with `sv add`:
+Voraussetzungen: Node.js, npm und Docker (für die PostgreSQL-Datenbank).
 
 ```sh
-npx sv add
-```
+# .env Datei anlegen
+cp .env.example .env
 
-For example, to add Tailwind CSS:
+# npm-Pakete installieren
+npm install
 
-```sh
-npx sv add tailwindcss
-```
+# startet PostgreSQL auf Port 5432
+docker compose up -d
 
-## Developing
+# legt die Tabellen an
+npm run migrate
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
+# Startet den Entwicklungsserver
 npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
 ```
 
-## Building
+Wenn die `.env` 1:1 auf der `.env.example` basiert sollten keine weiteren Anpassungen von Nöten sein
 
-To create a production version of your app:
+## Ablauf einer Session
 
-```sh
-npm run build
-```
+Ein Poll wird im Dashboard angelegt und im Editor mit Fragen gefüllt. Über „Session starten“ öffnet sich die **Moderationsansicht**. Von dort aus steuert man die Session: Fragen weiterschalten, Ergebnisse ein- und ausblenden, richtige Antworten auflösen.
+Die **Präsentationsansicht** ist für die Leinwand/Bildschirmübertragung gedacht. Sie wird bewusst nicht selbst bedient, sodass man die Session z. B. vom Handy oder einem zweiten Monitor aus lenken kann.
 
-You can preview the production build with `npm run preview`.
+## Funktionen
+
+- **Dashboard:** Übersicht aller eigenen Polls mit Vorschau, laufende und vergangene Sessions
+- **Editor:** Hier können Polls bearbeitet, archiviert, gelöscht und dupliziert werden
+- **Live-Sessions:** Beitritt per Code, Link oder QR-Code, eine Antwort pro Person und Frage, Ergebnisse in Echtzeit als Balken, Säulen, Donuts oder Wortwolke
+- **Ergebnisse:** Abgeschlossene Sessions werden gespeichert und können später im Dashboard angesehen werden
+
+## Tech Stack
+
+SvelteKit 3 (Svelte 5) · TypeScript · PostgreSQL · Better Auth mit OIDC · Docker
+
+## Dokumentation
+
+Die Projektdokumentation liegt als LaTeX-Quelltext im Ordner [`documentation/`](documentation/).<br>
+Die [kompilierte PDF](documentation/main.pdf) liegt im selben Ordner.
+
+**Team (Gruppe B):** Hendrik Bernhardt, Jendrik Riedel, Melvin Focke
