@@ -4,7 +4,7 @@ Live-Umfragen Tool mit getrennter Präsentations- und Moderatoransicht.
 
 ## Live-Instanz
 
-**https://x-poll.apps.it25a.de**
+**https://x-poll.de**
 
 - **Login:** Die Anmeldung läuft per SSO mit GitHub.
 - **Alleine ausprobieren:** Am besten drei Fenster öffnen: Moderationsansicht, Präsentationsansicht und (z. B. auch auf dem Handy) die Teilnehmeransicht(en).
